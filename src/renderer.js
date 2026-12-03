@@ -27,10 +27,10 @@ const statuses = {
   published: { label: 'Đã đăng tải', icon: 'check' },
 };
 const fields = {
-  source: { label: 'Video gốc', icon: 'film' },
-  audio: { label: 'Âm thanh gốc', icon: 'audio' },
-  subtitle: { label: 'Bản dịch tiếng Việt (.srt)', icon: 'subtitle' },
-  final: { label: 'Video hoàn thiện', icon: 'film' },
+  source: { label: 'Video gốc', icon: 'film', formats: '.mp4, .mov, .mkv…' },
+  audio: { label: 'Âm thanh gốc', icon: 'audio', formats: '.mp3, .wav, .m4a…' },
+  subtitle: { label: 'Bản dịch tiếng Việt', icon: 'subtitle', formats: '.srt' },
+  final: { label: 'Video hoàn thiện', icon: 'film', formats: '.mp4, .mov, .mkv…' },
 };
 const dateFormat = new Intl.DateTimeFormat('vi-VN', { dateStyle: 'short' });
 const editor = byId('editor');
@@ -238,7 +238,7 @@ function renderFileFields() {
     glyph.innerHTML = icon(field.icon);
     const details = element('div', 'file-details');
     const relative = draft.files[key];
-    const filename = element('span', '', relative ? basename(relative) : 'Chưa gắn tệp');
+    const filename = element('span', '', relative ? basename(relative) : field.formats);
     filename.title = relative || '';
     details.append(element('strong', '', field.label), filename);
     const pick = button(relative ? 'Đổi tệp' : 'Chọn tệp', 'button secondary compact', () => attempt(async () => {

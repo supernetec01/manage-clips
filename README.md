@@ -27,6 +27,8 @@ Bản này chạy từ mã nguồn với Electron. Trên Linux cần có phiên 
 
 ## Lỗi chọn tệp và cách xử lý
 
+Trong biểu mẫu dự án, bấm **Chọn tệp** ở đúng dòng, rồi chọn trực tiếp tệp trong hộp thoại. Ví dụ, chọn `video.mp4` ở dòng **Video gốc**, `am-thanh.mp3` ở dòng **Âm thanh gốc** và `phu-de.srt` ở dòng **Bản dịch tiếng Việt**. Trên Windows, bạn cũng có thể dán đường dẫn đầy đủ vào ô **File name** và bấm **Gắn tệp**.
+
 | Hiện tượng | Cách xử lý |
 | --- | --- |
 | Hộp thoại Windows hiện **Select Folder**, ô **Folder** và danh sách trống | Hộp thoại đang lọc theo thư mục, nên tệp bên trong có thể bị ẩn. Trong bản cập nhật, **Chọn tệp** mở hộp chọn tệp ngay cả khi chưa có thư mục chung. **Chọn thư mục** trên màn hình chính vẫn mở hộp chọn thư mục. |

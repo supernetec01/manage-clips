@@ -117,6 +117,7 @@ async function start() {
     const folder = state.folder || draftFolder;
     const result = await dialog.showOpenDialog(windowOf(event), {
       title: 'Chọn ' + field.name.toLowerCase(),
+      buttonLabel: 'Gắn tệp',
       defaultPath: folder || app.getPath('documents'),
       properties: ['openFile'],
       filters: [
