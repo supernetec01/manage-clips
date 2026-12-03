@@ -28,16 +28,32 @@ function inside(root, candidate) {
     && !path.isAbsolute(relative);
 }
 
-async function resolveFile(relative) {
-  if (!state.folder) throw new Error('Hãy chọn thư mục chung trước.');
-  const root = await fs.realpath(state.folder);
-  const candidate = path.resolve(root, relative);
-  if (!inside(root, candidate)) throw new Error('Tệp phải nằm trong thư mục chung.');
-  const target = await fs.realpath(candidate);
-  if (!inside(root, target) || !(await fs.stat(target)).isFile()) {
-    throw new Error('Tệp phải nằm trong thư mục chung.');
+async function resolveFile(folder, relative) {
+  if (!folder) throw new Error('Hãy chọn thư mục chung trước.');
+  const outside = 'Tệp phải nằm trong thư mục chung hoặc thư mục con của nó.';
+  try {
+    const root = await fs.realpath(folder);
+    const candidate = path.resolve(root, relative);
+    if (!inside(root, candidate)) throw new Error(outside);
+    const target = await fs.realpath(candidate);
+    if (!inside(root, target)) throw new Error(outside);
+    if (!(await fs.stat(target)).isFile()) throw new Error('Hãy chọn một tệp.');
+    return candidate;
+  } catch (error) {
+    if (error.code === 'ENOENT' || error.code === 'ENOTDIR') {
+      throw new Error('Không tìm thấy tệp hoặc thư mục chung. Hãy kiểm tra đường dẫn và chọn lại.');
+    }
+    if (error.code === 'EACCES' || error.code === 'EPERM') {
+      throw new Error('Không thể truy cập tệp hoặc thư mục chung. Hãy kiểm tra quyền truy cập.');
+    }
+    throw error;
   }
-  return candidate;
+}
+
+function validateExtension(filename, field) {
+  if (typeof filename !== 'string' || !field.extensions.includes(path.extname(filename).slice(1).toLowerCase())) {
+    throw new Error(field.name + ' hỗ trợ: ' + field.extensions.map(ext => '.' + ext).join(', ') + '.');
+  }
 }
 
 async function persist(next) {
@@ -95,29 +111,33 @@ async function start() {
     const error = await shell.openPath(state.folder);
     if (error) throw new Error('Không mở được thư mục chung. Hãy kiểm tra đường dẫn.');
   });
-  handle('file:choose', async (event, key) => {
+  handle('file:choose', async (event, key, draftFolder) => {
     if (!Object.hasOwn(fields, key)) throw new Error('Loại tệp không hợp lệ.');
-    if (!state.folder) throw new Error('Hãy chọn thư mục chung trước.');
+    const field = fields[key];
+    const folder = state.folder || draftFolder;
     const result = await dialog.showOpenDialog(windowOf(event), {
-      title: 'Chọn ' + fields[key].name.toLowerCase(),
-      defaultPath: state.folder,
+      title: 'Chọn ' + field.name.toLowerCase(),
+      defaultPath: folder || app.getPath('documents'),
       properties: ['openFile'],
-      filters: [{ name: fields[key].name, extensions: fields[key].extensions }],
+      filters: [
+        { name: field.name, extensions: field.extensions },
+        { name: 'Tất cả tệp', extensions: ['*'] },
+      ],
     });
     if (result.canceled) return null;
-    const relative = path.relative(state.folder, result.filePaths[0]);
-    await resolveFile(relative);
-    if (!fields[key].extensions.includes(path.extname(relative).slice(1).toLowerCase())) {
-      throw new Error('Định dạng tệp không phù hợp với mục đã chọn.');
-    }
-    return relative;
+    const selected = result.filePaths[0];
+    validateExtension(selected, field);
+    const base = folder || path.dirname(selected);
+    const relative = path.relative(base, selected);
+    await resolveFile(base, relative);
+    return { folder: base, relative };
   });
   handle('file:reveal', async (_event, id, key) => {
     const project = state.projects.find(item => item.id === id);
     if (!Object.hasOwn(fields, key) || !project?.files[key]) return;
     let target;
     try {
-      target = await resolveFile(project.files[key]);
+      target = await resolveFile(state.folder, project.files[key]);
     } catch {
       throw new Error('Không tìm thấy tệp trong thư mục chung. Hãy gắn lại tệp nếu đã di chuyển.');
     }
@@ -129,14 +149,13 @@ async function start() {
     if (!statuses.includes(input.status)) throw new Error('Trạng thái không hợp lệ.');
     const previous = state.projects.find(project => project.id === input.id);
     if (input.id && !previous) throw new Error('Không tìm thấy dự án.');
+    const folder = state.folder || input.folder || '';
     const files = {};
     for (const [key, field] of Object.entries(fields)) {
       const relative = input.files?.[key] || '';
       if (relative && relative !== previous?.files[key]) {
-        if (typeof relative !== 'string' || !field.extensions.includes(path.extname(relative).slice(1).toLowerCase())) {
-          throw new Error('Định dạng tệp không hợp lệ.');
-        }
-        await resolveFile(relative);
+        validateExtension(relative, field);
+        await resolveFile(folder, relative);
       }
       files[key] = relative;
     }
@@ -153,7 +172,7 @@ async function start() {
     const projects = previous
       ? state.projects.map(item => item.id === project.id ? project : item)
       : [project, ...state.projects];
-    await persist({ ...state, projects });
+    await persist({ ...state, folder, projects });
     return state;
   });
 

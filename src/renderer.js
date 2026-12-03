@@ -225,6 +225,12 @@ function openEditor(project) {
 
 function renderFileFields() {
   const container = byId('file-fields');
+  const folder = state.folder || draft.folder;
+  const hint = byId('file-hint');
+  hint.textContent = folder
+    ? 'Chọn tệp trong ' + (basename(folder) || folder) + ' hoặc thư mục con. Bạn có thể bổ sung sau.'
+    : 'Nếu chưa có thư mục chung, ứng dụng sẽ dùng thư mục chứa tệp đầu tiên khi bạn lưu dự án.';
+  hint.title = folder || '';
   container.replaceChildren();
   for (const [key, field] of Object.entries(fields)) {
     const row = element('div', 'file-field');
@@ -237,11 +243,10 @@ function renderFileFields() {
     details.append(element('strong', '', field.label), filename);
     const pick = button(relative ? 'Đổi tệp' : 'Chọn tệp', 'button secondary compact', () => attempt(async () => {
       byId('form-error').hidden = true;
-      if (!state.folder) await chooseFolder();
-      if (!state.folder) return;
-      const file = await api.chooseFile(key);
+      const file = await api.chooseFile(key, folder);
       if (file !== null) {
-        draft.files[key] = file;
+        draft.folder = file.folder;
+        draft.files[key] = file.relative;
         renderFileFields();
         container.querySelector('[data-field="' + key + '"]').focus();
       }
@@ -252,6 +257,8 @@ function renderFileFields() {
     if (relative) {
       const remove = button('', 'icon-button', () => {
         delete draft.files[key];
+        if (!Object.values(draft.files).some(Boolean)) delete draft.folder;
+        byId('form-error').hidden = true;
         renderFileFields();
         container.querySelector('[data-field="' + key + '"]').focus();
       }, 'x');
