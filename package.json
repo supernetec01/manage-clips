@@ -1,0 +1,23 @@
+{
+  "name": "cach-vu-manage",
+  "version": "0.1.0",
+  "description": "Quản lý dự án video trên máy tính",
+  "main": "src/main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "check": "node --check src/main.cjs && node --check src/preload.cjs && node --check src/renderer.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/supernetec01/manage-clips.git"
+  },
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/supernetec01/manage-clips/issues"
+  },
+  "homepage": "https://github.com/supernetec01/manage-clips#readme",
+  "productName": "Cách Vũ Manage",
+  "devDependencies": {
+    "electron": "45.6.0"
+  }
+}

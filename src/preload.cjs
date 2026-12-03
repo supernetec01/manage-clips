@@ -1,0 +1,10 @@
+const { contextBridge, ipcRenderer } = require('electron');
+
+contextBridge.exposeInMainWorld('cachVuManage', {
+  load: () => ipcRenderer.invoke('state:load'),
+  chooseFolder: () => ipcRenderer.invoke('folder:choose'),
+  openFolder: () => ipcRenderer.invoke('folder:open'),
+  chooseFile: key => ipcRenderer.invoke('file:choose', key),
+  revealFile: (id, key) => ipcRenderer.invoke('file:reveal', id, key),
+  saveProject: project => ipcRenderer.invoke('project:save', project),
+});

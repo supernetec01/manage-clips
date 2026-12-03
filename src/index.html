@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'">
+  <title>Cách Vũ Manage · Quản lý dự án video</title>
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="renderer.js"></script>
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="brand"><span class="brand-mark" data-icon="film"></span><span>Cách Vũ Manage<small>QUẢN LÝ NỘI DUNG</small></span></div>
+    <nav aria-label="Không gian làm việc">
+      <p class="nav-label">KHÔNG GIAN LÀM VIỆC</p>
+      <button id="all-projects" class="nav-button active" type="button"><span data-icon="layout"></span> Dự án</button>
+      <button id="manage-folder" class="nav-button" type="button"><span data-icon="folder"></span> Thư mục chung</button>
+    </nav>
+    <div class="sidebar-foot"><span class="online-dot"></span> Dữ liệu trên máy</div>
+  </aside>
+  <main class="workspace">
+    <header class="topbar"><span data-icon="layout"></span><span>Không gian làm việc</span><span data-icon="chevron-right"></span><strong>Dự án</strong></header>
+    <div class="content">
+      <header class="page-heading">
+        <div><h1>Dự án video</h1><p>Theo dõi tệp nguồn, caption và tiến độ đăng tải.</p></div>
+        <button id="new-project" type="button" class="button primary"><span data-icon="plus"></span> Dự án mới</button>
+      </header>
+      <section class="stats" id="stats" aria-label="Tổng quan trạng thái"></section>
+      <section class="folder-bar" aria-label="Thư mục chung">
+        <span class="folder-icon" data-icon="folder"></span>
+        <div class="folder-info"><strong>Thư mục chung</strong><span id="folder-path">Chưa chọn thư mục</span></div>
+        <button type="button" id="open-folder" class="button secondary" hidden><span data-icon="external"></span> Mở thư mục</button>
+        <button type="button" id="choose-folder" class="button secondary">Chọn thư mục</button>
+      </section>
+      <section class="project-panel" aria-labelledby="list-title">
+        <div class="panel-heading"><h2 id="list-title">Danh sách dự án</h2><span id="result-count" class="count"></span></div>
+        <div class="toolbar">
+          <div id="filters" class="filters" aria-label="Lọc trạng thái"></div>
+          <label class="search"><span data-icon="search"></span><input id="search" type="search" placeholder="Tìm dự án…" aria-label="Tìm dự án"></label>
+        </div>
+        <div class="table-scroll">
+          <table>
+            <colgroup><col class="title-col"><col class="status-col"><col><col><col><col><col class="caption-col"><col class="action-col"></colgroup>
+            <thead><tr><th>Dự án</th><th>Trạng thái</th><th>Video gốc</th><th>Âm thanh gốc</th><th>Bản dịch SRT</th><th>Video hoàn thiện</th><th>Caption</th><th><span class="sr-only">Thao tác</span></th></tr></thead>
+            <tbody id="projects"></tbody>
+          </table>
+        </div>
+        <div class="empty" id="empty" hidden>
+          <span class="empty-icon" data-icon="film"></span>
+          <h3 id="empty-title"></h3><p id="empty-description"></p>
+          <button id="empty-action" type="button" class="button secondary"></button>
+        </div>
+        <div class="panel-foot"><span id="footer-count"></span><span><span data-icon="info"></span> Bấm vào tên tệp để mở vị trí lưu</span></div>
+      </section>
+    </div>
+  </main>
+  <dialog id="editor" aria-labelledby="editor-title">
+    <form id="project-form">
+      <div class="dialog-heading"><h2 id="editor-title">Dự án mới</h2><button id="close-editor" class="icon-button" type="button" aria-label="Đóng" data-icon="x"></button></div>
+      <div class="dialog-body">
+        <div class="form-grid">
+          <label>Tên dự án<input id="project-title" required maxlength="120" placeholder="Nhập tên dự án" autofocus></label>
+          <label>Trạng thái<select id="project-status"></select></label>
+        </div>
+        <div class="form-section"><h3>Tệp dự án</h3><p>Chọn tệp trong thư mục chung. Bạn có thể bổ sung tệp sau.</p><div id="file-fields"></div></div>
+        <label>Caption đăng tải<textarea id="project-caption" rows="4" placeholder="Nhập caption đăng tải…"></textarea></label>
+        <p id="form-error" class="form-error" role="alert" hidden></p>
+      </div>
+      <div class="dialog-actions"><button id="cancel-editor" class="button secondary" type="button">Hủy</button><button id="save-project" class="button primary" type="submit">Lưu dự án</button></div>
+    </form>
+  </dialog>
+  <div id="toast" class="toast" role="status" hidden></div>
+</body>
+</html>
