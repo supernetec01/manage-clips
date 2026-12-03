@@ -22,29 +22,17 @@ function handle(channel, handler) {
   });
 }
 
-function inside(root, candidate) {
-  const relative = path.relative(root, candidate);
-  return relative && relative !== '..' && !relative.startsWith('..' + path.sep)
-    && !path.isAbsolute(relative);
-}
-
-async function resolveFile(folder, relative) {
-  if (!folder) throw new Error('Hãy chọn thư mục chung trước.');
-  const outside = 'Tệp phải nằm trong thư mục chung hoặc thư mục con của nó.';
+async function verifyFile(filename) {
+  if (!path.isAbsolute(filename)) throw new Error('Đường dẫn tệp không hợp lệ. Hãy chọn lại tệp.');
+  const missing = 'Không tìm thấy tệp tại vị trí đã lưu. Tệp có thể đã bị di chuyển, đổi tên hoặc xóa. Hãy mở dự án để gắn lại tệp.';
   try {
-    const root = await fs.realpath(folder);
-    const candidate = path.resolve(root, relative);
-    if (!inside(root, candidate)) throw new Error(outside);
-    const target = await fs.realpath(candidate);
-    if (!inside(root, target)) throw new Error(outside);
-    if (!(await fs.stat(target)).isFile()) throw new Error('Hãy chọn một tệp.');
-    return candidate;
+    if (!(await fs.stat(filename)).isFile()) throw new Error(missing);
   } catch (error) {
     if (error.code === 'ENOENT' || error.code === 'ENOTDIR') {
-      throw new Error('Không tìm thấy tệp hoặc thư mục chung. Hãy kiểm tra đường dẫn và chọn lại.');
+      throw new Error(missing);
     }
     if (error.code === 'EACCES' || error.code === 'EPERM') {
-      throw new Error('Không thể truy cập tệp hoặc thư mục chung. Hãy kiểm tra quyền truy cập.');
+      throw new Error('Không thể truy cập tệp. Hãy kiểm tra quyền truy cập.');
     }
     throw error;
   }
@@ -80,45 +68,40 @@ async function start() {
     if (error.code !== 'ENOENT') throw error;
     state = { folder: '', projects: [] };
   }
+  // Older profiles stored links relative to the selected folder.
+  if (state.folder) {
+    for (const project of state.projects) {
+      for (const [key, filename] of Object.entries(project.files)) {
+        if (filename && !path.isAbsolute(filename)) project.files[key] = path.resolve(state.folder, filename);
+      }
+    }
+  }
 
   handle('state:load', () => state);
   handle('folder:choose', async (event) => {
     const result = await dialog.showOpenDialog(windowOf(event), {
-      title: 'Chọn thư mục chứa tệp dự án',
+      title: 'Chọn thư mục mở mặc định',
       defaultPath: state.folder || app.getPath('documents'),
       properties: ['openDirectory'],
     });
     if (result.canceled) return state;
     const folder = await fs.realpath(result.filePaths[0]);
     if (folder === state.folder) return state;
-    const linked = state.projects.some(project => Object.values(project.files).some(Boolean));
-    if (linked) {
-      const confirmation = await dialog.showMessageBox(windowOf(event), {
-        type: 'question',
-        message: 'Đổi thư mục chung?',
-        detail: 'Ứng dụng sẽ tìm các tệp đã gắn theo cùng đường dẫn tương đối trong thư mục mới.',
-        buttons: ['Hủy', 'Đổi thư mục'],
-        cancelId: 0,
-        defaultId: 0,
-      });
-      if (confirmation.response !== 1) return state;
-    }
     await persist({ ...state, folder });
     return state;
   });
   handle('folder:open', async () => {
     if (!state.folder) return;
     const error = await shell.openPath(state.folder);
-    if (error) throw new Error('Không mở được thư mục chung. Hãy kiểm tra đường dẫn.');
+    if (error) throw new Error('Không mở được thư mục mặc định. Hãy kiểm tra đường dẫn hoặc chọn thư mục khác.');
   });
-  handle('file:choose', async (event, key, draftFolder) => {
+  handle('file:choose', async (event, key) => {
     if (!Object.hasOwn(fields, key)) throw new Error('Loại tệp không hợp lệ.');
     const field = fields[key];
-    const folder = state.folder || draftFolder;
     const result = await dialog.showOpenDialog(windowOf(event), {
       title: 'Chọn ' + field.name.toLowerCase(),
       buttonLabel: 'Gắn tệp',
-      defaultPath: folder || app.getPath('documents'),
+      defaultPath: state.folder || app.getPath('documents'),
       properties: ['openFile'],
       filters: [
         { name: field.name, extensions: field.extensions },
@@ -128,20 +111,14 @@ async function start() {
     if (result.canceled) return null;
     const selected = result.filePaths[0];
     validateExtension(selected, field);
-    const base = folder || path.dirname(selected);
-    const relative = path.relative(base, selected);
-    await resolveFile(base, relative);
-    return { folder: base, relative };
+    await verifyFile(selected);
+    return selected;
   });
   handle('file:reveal', async (_event, id, key) => {
     const project = state.projects.find(item => item.id === id);
     if (!Object.hasOwn(fields, key) || !project?.files[key]) return;
-    let target;
-    try {
-      target = await resolveFile(state.folder, project.files[key]);
-    } catch {
-      throw new Error('Không tìm thấy tệp trong thư mục chung. Hãy gắn lại tệp nếu đã di chuyển.');
-    }
+    const target = project.files[key];
+    await verifyFile(target);
     shell.showItemInFolder(target);
   });
   handle('project:save', async (_event, input) => {
@@ -150,15 +127,14 @@ async function start() {
     if (!statuses.includes(input.status)) throw new Error('Trạng thái không hợp lệ.');
     const previous = state.projects.find(project => project.id === input.id);
     if (input.id && !previous) throw new Error('Không tìm thấy dự án.');
-    const folder = state.folder || input.folder || '';
     const files = {};
     for (const [key, field] of Object.entries(fields)) {
-      const relative = input.files?.[key] || '';
-      if (relative && relative !== previous?.files[key]) {
-        validateExtension(relative, field);
-        await resolveFile(folder, relative);
+      const filename = input.files?.[key] || '';
+      if (filename && filename !== previous?.files[key]) {
+        validateExtension(filename, field);
+        await verifyFile(filename);
       }
-      files[key] = relative;
+      files[key] = filename;
     }
     const timestamp = new Date().toISOString();
     const project = {
@@ -173,7 +149,7 @@ async function start() {
     const projects = previous
       ? state.projects.map(item => item.id === project.id ? project : item)
       : [project, ...state.projects];
-    await persist({ ...state, folder, projects });
+    await persist({ ...state, projects });
     return state;
   });
 

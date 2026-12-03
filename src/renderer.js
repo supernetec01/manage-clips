@@ -225,39 +225,31 @@ function openEditor(project) {
 
 function renderFileFields() {
   const container = byId('file-fields');
-  const folder = state.folder || draft.folder;
-  const hint = byId('file-hint');
-  hint.textContent = folder
-    ? 'Chọn tệp trong ' + (basename(folder) || folder) + ' hoặc thư mục con. Bạn có thể bổ sung sau.'
-    : 'Nếu chưa có thư mục chung, ứng dụng sẽ dùng thư mục chứa tệp đầu tiên khi bạn lưu dự án.';
-  hint.title = folder || '';
   container.replaceChildren();
   for (const [key, field] of Object.entries(fields)) {
     const row = element('div', 'file-field');
     const glyph = element('span', 'field-icon');
     glyph.innerHTML = icon(field.icon);
     const details = element('div', 'file-details');
-    const relative = draft.files[key];
-    const filename = element('span', '', relative ? basename(relative) : field.formats);
-    filename.title = relative || '';
+    const filepath = draft.files[key];
+    const filename = element('span', '', filepath ? basename(filepath) : field.formats);
+    filename.title = filepath || '';
     details.append(element('strong', '', field.label), filename);
-    const pick = button(relative ? 'Đổi tệp' : 'Chọn tệp', 'button secondary compact', () => attempt(async () => {
+    const pick = button(filepath ? 'Đổi tệp' : 'Chọn tệp', 'button secondary compact', () => attempt(async () => {
       byId('form-error').hidden = true;
-      const file = await api.chooseFile(key, folder);
+      const file = await api.chooseFile(key);
       if (file !== null) {
-        draft.folder = file.folder;
-        draft.files[key] = file.relative;
+        draft.files[key] = file;
         renderFileFields();
         container.querySelector('[data-field="' + key + '"]').focus();
       }
     }, pick));
     pick.dataset.field = key;
-    pick.setAttribute('aria-label', (relative ? 'Đổi ' : 'Chọn ') + field.label);
+    pick.setAttribute('aria-label', (filepath ? 'Đổi ' : 'Chọn ') + field.label);
     row.append(glyph, details, pick);
-    if (relative) {
+    if (filepath) {
       const remove = button('', 'icon-button', () => {
         delete draft.files[key];
-        if (!Object.values(draft.files).some(Boolean)) delete draft.folder;
         byId('form-error').hidden = true;
         renderFileFields();
         container.querySelector('[data-field="' + key + '"]').focus();

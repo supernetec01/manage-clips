@@ -17,13 +17,13 @@ Bản này chạy từ mã nguồn với Electron. Trên Linux cần có phiên 
 
 ## Luồng làm việc
 
-1. **Chọn thư mục chung nếu cần.** Nếu dùng nhiều thư mục con, chọn thư mục cha ở màn hình chính. Nếu bỏ qua bước này, ứng dụng sẽ dùng thư mục chứa tệp đầu tiên khi bạn lưu dự án.
+1. **Chọn thư mục mặc định nếu cần.** Thư mục này chỉ là nơi hộp chọn tệp mở đầu tiên. Bạn có thể chọn mỗi tệp từ một thư mục hoặc ổ đĩa khác nhau.
 2. **Thêm dự án.** Bấm **Dự án mới**, nhập tên và gắn video gốc, âm thanh gốc, phụ đề tiếng Việt `.srt` và video hoàn thiện. Các tệp và caption có thể bổ sung dần. Trạng thái mặc định là **Chưa xong**.
 3. **Cập nhật tiến độ.** Bấm vào tên dự án hoặc biểu tượng bút để sửa, sau đó chọn **Chờ đăng tải** hoặc **Đã đăng tải** khi phù hợp. Bấm ô thống kê để lọc, hoặc dùng ô tìm kiếm theo tên, caption hay tên tệp.
 4. **Tìm tệp và sao chép caption.** Bấm tên tệp trong bảng để hiện vị trí lưu trong trình quản lý tệp của hệ điều hành. Bấm caption để sao chép nguyên văn.
-5. **Di chuyển thư mục khi cần.** Nếu chuyển cả thư mục chung sang nơi khác, giữ nguyên cấu trúc thư mục con rồi dùng **Đổi thư mục**. Nếu từng tệp bị đổi tên hoặc chuyển riêng, mở dự án và gắn lại tệp.
+5. **Gắn lại tệp sau khi di chuyển.** Nếu đổi tên hoặc di chuyển tệp hay thư mục chứa tệp, mở dự án rồi bấm **Đổi tệp** để cập nhật đường dẫn.
 
-Ứng dụng chỉ lưu thông tin dự án và liên kết tương đối, nên thao tác đổi hoặc bỏ liên kết không di chuyển hay xóa tệp gốc. Dữ liệu dự án nằm trong `projects.json` trong thư mục dữ liệu `Clipdesk` để bản đổi tên tiếp tục đọc được các dự án đã lưu. Khi sao lưu, giữ cả tệp này và thư mục chung chứa các tệp video, âm thanh và phụ đề.
+Ứng dụng lưu thông tin dự án và đường dẫn đầy đủ của từng tệp. Tệp gốc vẫn ở vị trí bạn chọn. Dữ liệu dự án nằm trong `projects.json` ở thư mục dữ liệu `Clipdesk`. Bản cập nhật đọc các liên kết tương đối trước đây theo thư mục cũ và lưu chúng thành đường dẫn đầy đủ trong lần ghi tiếp theo. Khi sao lưu, giữ cả `projects.json` và các tệp đã gắn.
 
 ## Lỗi chọn tệp và cách xử lý
 
@@ -31,16 +31,14 @@ Trong biểu mẫu dự án, bấm **Chọn tệp** ở đúng dòng, rồi ch�
 
 | Hiện tượng | Cách xử lý |
 | --- | --- |
-| Hộp thoại Windows hiện **Select Folder**, ô **Folder** và danh sách trống | Hộp thoại đang lọc theo thư mục, nên tệp bên trong có thể bị ẩn. Trong bản cập nhật, **Chọn tệp** mở hộp chọn tệp ngay cả khi chưa có thư mục chung. **Chọn thư mục** trên màn hình chính vẫn mở hộp chọn thư mục. |
+| Hộp thoại Windows hiện **Select Folder**, ô **Folder** và danh sách trống | Hộp thoại đang lọc theo thư mục, nên tệp bên trong có thể bị ẩn. Trong bản cập nhật, **Chọn tệp** mở hộp chọn tệp ngay cả khi chưa chọn thư mục mặc định. **Chọn thư mục** trên màn hình chính vẫn mở hộp chọn thư mục. |
 | Thiếu một tệp trong danh sách chọn | Kiểm tra bộ lọc định dạng. Có thể chuyển sang **Tất cả tệp** để nhìn thấy tệp. Nếu chọn sai định dạng, ứng dụng sẽ báo danh sách đuôi được hỗ trợ. Phụ đề phải có đuôi `.srt`, kể cả khi Windows đang ẩn phần mở rộng. |
-| Ứng dụng báo tệp nằm ngoài thư mục chung | Chọn tệp trong thư mục chung hoặc thư mục con. Nếu các tệp nằm ở nhiều thư mục con và chưa có dự án gắn tệp, hãy chọn thư mục cha ở màn hình chính trước. |
 | Bấm tên tệp nhưng vị trí lưu không mở | Kiểm tra xem tệp đã bị đổi tên, di chuyển, ổ đĩa đã ngắt kết nối hay thư mục đồng bộ chưa sẵn sàng. Sau khi kiểm tra, mở dự án và dùng **Đổi tệp** nếu đường dẫn đã đổi. |
-| Sau khi đổi thư mục chung, một số liên kết hỏng | Khi chuyển cả kho tệp, hãy giữ cấu trúc thư mục con và đặt đúng thư mục cha mới. Mở thử một vài liên kết sau khi đổi. |
 
 ## Các tình huống cần kiểm tra trước khi phát hành
 
-- Trên Windows, dùng thư mục như `Downloads\TẾT 2027` và tệp có tên tiếng Việt hoặc khoảng trắng. Từ màn hình chưa chọn thư mục chung, bấm **Chọn tệp** và xác nhận hộp thoại cho phép chọn tệp. Kiểm tra riêng **Chọn thư mục** trên màn hình chính.
-- Hủy hộp chọn tệp rồi mở lại. Gắn một tệp và hủy toàn bộ dự án. Cả hai thao tác phải giữ nguyên thư mục chung và dữ liệu đã lưu.
-- Thử `.SRT` viết hoa, sai định dạng, tệp trong thư mục con, tệp ở ngoài thư mục chung và lối tắt trỏ ra ngoài. Chỉ các tệp hợp lệ trong cây thư mục được gắn.
-- Lưu dự án với tệp đầu tiên, khởi động lại và kiểm tra thư mục chung, trạng thái, caption và các liên kết. Thử đổi tên một tệp và xác nhận có hướng dẫn gắn lại. Các mục còn lại của dự án vẫn phải chỉnh sửa được.
+- Trên Windows, dùng thư mục như `Downloads\TẾT 2027` và tệp có tên tiếng Việt hoặc khoảng trắng. Từ màn hình chưa chọn thư mục mặc định, bấm **Chọn tệp** và xác nhận hộp thoại cho phép chọn tệp. Kiểm tra riêng **Chọn thư mục** trên màn hình chính.
+- Hủy hộp chọn tệp rồi mở lại. Gắn một tệp và hủy toàn bộ dự án. Cả hai thao tác phải giữ nguyên thư mục mặc định và dữ liệu đã lưu.
+- Gắn video, âm thanh và phụ đề từ các thư mục khác nhau. Kiểm tra đuôi `.SRT` viết hoa và tệp sai định dạng. Đổi thư mục mặc định rồi kiểm tra các đường dẫn đã gắn.
+- Lưu dự án với tệp đầu tiên, khởi động lại và kiểm tra trạng thái, caption và các liên kết. Thử xóa một tệp và di chuyển một tệp khác, rồi bấm tên từng tệp để kiểm tra thông báo gắn lại. Các mục còn lại của dự án vẫn phải chỉnh sửa được.
 - Khi kiểm tra lỗi ghi dữ liệu, giữ một bản sao `projects.json`. Lỗi lưu phải hiện trong biểu mẫu và giữ dữ liệu đã nhập để người dùng có thể thử lại.

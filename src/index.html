@@ -14,7 +14,7 @@
     <nav aria-label="Không gian làm việc">
       <p class="nav-label">KHÔNG GIAN LÀM VIỆC</p>
       <button id="all-projects" class="nav-button active" type="button"><span data-icon="layout"></span> Dự án</button>
-      <button id="manage-folder" class="nav-button" type="button"><span data-icon="folder"></span> Thư mục chung</button>
+      <button id="manage-folder" class="nav-button" type="button"><span data-icon="folder"></span> Thư mục mặc định</button>
     </nav>
     <div class="sidebar-foot"><span class="online-dot"></span> Dữ liệu trên máy</div>
   </aside>
@@ -26,9 +26,9 @@
         <button id="new-project" type="button" class="button primary"><span data-icon="plus"></span> Dự án mới</button>
       </header>
       <section class="stats" id="stats" aria-label="Tổng quan trạng thái"></section>
-      <section class="folder-bar" aria-label="Thư mục chung">
+      <section class="folder-bar" aria-label="Thư mục mặc định">
         <span class="folder-icon" data-icon="folder"></span>
-        <div class="folder-info"><strong>Thư mục chung</strong><span id="folder-path">Chưa chọn thư mục</span></div>
+        <div class="folder-info"><strong>Thư mục mặc định khi chọn tệp</strong><span id="folder-path">Chưa chọn thư mục</span></div>
         <button type="button" id="open-folder" class="button secondary" hidden><span data-icon="external"></span> Mở thư mục</button>
         <button type="button" id="choose-folder" class="button secondary">Chọn thư mục</button>
       </section>
@@ -62,7 +62,7 @@
           <label>Tên dự án<input id="project-title" required maxlength="120" placeholder="Nhập tên dự án" autofocus></label>
           <label>Trạng thái<select id="project-status"></select></label>
         </div>
-        <div class="form-section"><h3>Tệp dự án</h3><p id="file-hint"></p><div id="file-fields"></div></div>
+        <div class="form-section"><h3>Tệp dự án</h3><p>Mỗi tệp có thể nằm ở một thư mục khác nhau.</p><div id="file-fields"></div></div>
         <label>Caption đăng tải<textarea id="project-caption" rows="4" placeholder="Nhập caption đăng tải…"></textarea></label>
         <p id="form-error" class="form-error" role="alert" hidden></p>
       </div>
