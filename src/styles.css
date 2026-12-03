@@ -121,6 +121,10 @@ tbody tr:hover { background: #faf9ff; }
 .file-link { color: #494393; vertical-align: middle; }
 .file-link svg { width: 14px; height: 14px; }
 .file-link span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.published-link { display: flex; margin-top: 7px; font-size: 11px; }
+.queue-table th:last-child { width: 248px; }
+.queue-table th:nth-child(4) { width: 124px; }
+.queue-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .missing { color: #737e93; }
 .icon-button { display: inline-grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 7px; color: #62708a; background: transparent; }
 .icon-button:hover { color: var(--accent); background: #eeebff; }
@@ -149,7 +153,10 @@ dialog form { display: flex; flex-direction: column; max-height: calc(100vh - 34
 .dialog-actions { justify-content: flex-end; gap: 8px; border-top: 1px solid var(--border); }
 .dialog-body { overflow: auto; padding: 17px 20px; display: grid; gap: 16px; }
 .form-grid { display: grid; grid-template-columns: 1.5fr 1fr; gap: 12px; }
-.form-grid label:first-child { grid-column: 1 / -1; }
+.form-grid label:first-child, .form-grid .full-field { grid-column: 1 / -1; }
+.form-section .product-grid { margin-top: 8px; }
+.product-grid label:first-child { grid-column: auto; }
+.product-grid label:last-child { grid-column: 1 / -1; }
 .dialog-body label { display: grid; gap: 6px; font-size: 13px; font-weight: 650; }
 .dialog-body input, .dialog-body select, .dialog-body textarea { width: 100%; min-height: 37px; border: 1px solid #dfe4ef; border-radius: 7px; background: #fff; color: #182239; padding: 8px 10px; font-weight: 400; }
 .dialog-body textarea { resize: vertical; }

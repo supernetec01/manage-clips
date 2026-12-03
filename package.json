@@ -1,6 +1,6 @@
 {
   "name": "cach-vu-manage",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Quản lý dự án video trên máy tính",
   "main": "src/main.cjs",
   "scripts": {

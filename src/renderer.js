@@ -33,6 +33,11 @@ let state = { folder: '', projects: [] };
 let filter = 'all';
 let draft;
 let activeView = 'projects';
+const views = {
+  projects: { panel: 'project-view', button: 'all-projects', label: 'Dự án' },
+  queue: { panel: 'queue-view', button: 'posting-queue', label: 'Hàng chờ đăng' },
+  report: { panel: 'report-view', button: 'weekly-report', label: 'Báo cáo tuần' },
+};
 let toastTimer;
 
 function icon(name) {
@@ -132,7 +137,8 @@ function render() {
   const query = byId('search').value.trim().toLocaleLowerCase('vi');
   const matches = projects.filter(project =>
     (filter === 'all' || project.status === filter)
-    && [project.title, project.caption, project.content, project.product, ...Object.values(project.files).flat()]
+    && [project.title, project.caption, project.content, project.account, project.product, project.productName,
+      project.productReference, project.postUrl, ...Object.values(project.files).flat()]
       .some(value => value?.toLocaleLowerCase('vi').includes(query)),
   );
   byId('projects').replaceChildren(...matches.map(projectRow));
@@ -148,20 +154,40 @@ function render() {
   byId('empty-action').textContent = firstProject ? 'Thêm dự án' : 'Xóa bộ lọc';
   byId('empty-action').onclick = firstProject ? () => openEditor() : resetFilters;
   if (activeView === 'report') renderReport();
+  if (activeView === 'queue') renderQueue();
 }
 
-function projectRow(project) {
-  const row = element('tr');
+function projectTitleCell(project) {
   const projectCell = element('td');
   const projectButton = button(project.title, 'project-title', () => openEditor(project));
   projectButton.title = project.title;
   projectCell.append(projectButton, element('span', 'project-type ' + project.type, contentTypes[project.type].label));
-  row.append(projectCell);
+  return projectCell;
+}
 
+function copyCaptionButton(project, compact = false) {
+  const copy = button('', 'file-link caption-link', () => attempt(async () => {
+    await navigator.clipboard.writeText(project.caption);
+    showMessage('Đã sao chép caption.');
+  }), 'copy');
+  copy.append(element('span', '', compact ? 'Sao chép' : project.caption));
+  copy.title = 'Sao chép caption';
+  copy.setAttribute('aria-label', 'Sao chép caption của ' + project.title);
+  return copy;
+}
+
+function projectRow(project) {
+  const row = element('tr');
+  row.append(projectTitleCell(project));
   const statusCell = element('td');
   const badge = element('span', 'badge ' + project.status, statuses[project.status].label);
   badge.prepend(element('span', 'badge-dot'));
   statusCell.append(badge);
+  if (project.status === 'published' && project.postUrl) {
+    const post = button('Xem bài TikTok', 'file-link published-link', () => attempt(() => api.openPost(project.id)), 'external');
+    post.setAttribute('aria-label', 'Xem bài TikTok của ' + project.title);
+    statusCell.append(post);
+  }
   row.append(statusCell);
 
   for (const [key, field] of Object.entries(fileFields)) {
@@ -180,21 +206,10 @@ function projectRow(project) {
   }
 
   const textCell = element('td');
-  const text = project.type === 'store' ? project.content : project.caption;
-  if (text?.trim()) {
-    const label = project.type === 'store' ? 'content' : 'caption';
-    const copy = button('', 'file-link caption-link', () => attempt(async () => {
-      await navigator.clipboard.writeText(text);
-      showMessage('Đã sao chép ' + label + '.');
-    }), 'copy');
-    copy.append(element('span', '', text));
-    copy.title = 'Sao chép ' + label;
-    copy.setAttribute('aria-label', 'Sao chép ' + label + ' của ' + project.title);
-    textCell.append(copy);
-  }
-  if (project.type === 'affiliate' && project.product) {
-    const product = element('span', 'project-product', project.product);
-    product.title = 'Loại sản phẩm: ' + project.product;
+  if (project.caption?.trim()) textCell.append(copyCaptionButton(project));
+  if (project.type === 'affiliate' && (project.productName || project.product)) {
+    const product = element('span', 'project-product', project.productName || project.product);
+    product.title = [project.productName, project.product, project.productReference].filter(Boolean).join(' · ');
     textCell.append(product);
   }
   if (!textCell.hasChildNodes()) textCell.append(element('span', 'missing', '—'));
@@ -229,8 +244,12 @@ function openEditor(project, focusField) {
   byId('project-status').value = draft.status;
   byId('project-type').value = draft.type;
   byId('project-caption').value = draft.caption ?? '';
+  byId('project-account').value = draft.account ? '@' + draft.account : '';
+  byId('project-post-url').value = draft.postUrl ?? '';
   byId('project-content').value = draft.content ?? '';
   byId('project-product').value = draft.product ?? '';
+  byId('project-product-name').value = draft.productName ?? '';
+  byId('project-product-reference').value = draft.productReference ?? '';
   byId('completed-on').value = draft.completedOn ?? '';
   byId('published-on').value = draft.publishedOn ?? '';
   byId('completed-on').max = localDate();
@@ -243,7 +262,6 @@ function openEditor(project, focusField) {
 }
 
 function renderTypeFields() {
-  byId('caption-field').hidden = draft.type === 'store';
   byId('content-field').hidden = draft.type !== 'store';
   byId('product-field').hidden = draft.type !== 'affiliate';
   renderFileFields();
@@ -253,6 +271,8 @@ function renderDateFields() {
   const status = byId('project-status').value;
   byId('completed-field').hidden = status === 'working';
   byId('published-field').hidden = status !== 'published';
+  byId('post-link-field').hidden = status !== 'published';
+  byId('project-post-url').disabled = status !== 'published';
 }
 
 function fileLocationButton(id, key, filepath) {
@@ -318,16 +338,62 @@ function renderFileFields() {
 
 function showView(view) {
   activeView = view;
-  const isReport = view === 'report';
-  byId('project-view').hidden = isReport;
-  byId('report-view').hidden = !isReport;
-  byId('view-label').textContent = isReport ? 'Báo cáo tuần' : 'Dự án';
-  byId('all-projects').classList.toggle('active', !isReport);
-  byId('weekly-report').classList.toggle('active', isReport);
-  byId('all-projects').setAttribute('aria-current', isReport ? 'false' : 'page');
-  byId('weekly-report').setAttribute('aria-current', isReport ? 'page' : 'false');
-  if (isReport) renderReport();
+  for (const [key, entry] of Object.entries(views)) {
+    byId(entry.panel).hidden = key !== view;
+    byId(entry.button).classList.toggle('active', key === view);
+    byId(entry.button).setAttribute('aria-current', key === view ? 'page' : 'false');
+  }
+  byId('view-label').textContent = views[view].label;
+  if (view === 'report') renderReport();
+  if (view === 'queue') renderQueue();
   window.scrollTo(0, 0);
+}
+
+function confirmPosting(project) {
+  openEditor(project);
+  byId('editor-title').textContent = 'Xác nhận đã đăng';
+  byId('project-status').value = 'published';
+  updatePostingDates();
+  byId('project-post-url').focus();
+}
+
+function queueRow(project) {
+  const row = element('tr');
+  const account = element('td', '', project.account ? '@' + project.account : 'Chưa chọn');
+  const final = element('td');
+  final.append(project.files.final
+    ? fileLocationButton(project.id, 'final', project.files.final)
+    : element('span', 'missing', 'Chưa gắn video'));
+  const caption = element('td');
+  caption.append(project.caption?.trim()
+    ? copyCaptionButton(project, true)
+    : element('span', 'missing', 'Chưa có caption'));
+  const action = element('td');
+  const controls = element('div', 'queue-actions');
+  const studio = button('Mở Studio', 'button secondary compact', () =>
+    attempt(() => api.openStudio(project.id), studio), 'external');
+  studio.disabled = !project.files.final;
+  if (studio.disabled) studio.title = 'Cần gắn video hoàn thiện';
+  controls.append(studio, button('Xác nhận đã đăng', 'button primary compact', () => confirmPosting(project)));
+  action.append(controls);
+  row.append(projectTitleCell(project), account, final, caption, action);
+  return row;
+}
+
+function renderQueue() {
+  const queue = state.projects.filter(project => project.status === 'queued');
+  const filter = byId('queue-account');
+  const account = filter.selectedIndex < 0 ? '*' : filter.value;
+  const accounts = [...new Set(queue.map(project => project.account || ''))].sort((a, b) => a.localeCompare(b, 'vi'));
+  filter.replaceChildren(new Option('Tất cả tài khoản', '*'), ...accounts.map(value =>
+    new Option(value ? '@' + value : 'Chưa chọn tài khoản', value),
+  ));
+  filter.value = accounts.includes(account) ? account : '*';
+  const matches = filter.value === '*' ? queue : queue.filter(project => (project.account || '') === filter.value);
+  byId('queue-count').textContent = String(matches.length);
+  byId('queue-projects').replaceChildren(...matches.map(queueRow));
+  byId('queue-empty').hidden = matches.length > 0;
+  byId('queue-empty-detail').textContent = 'Chuyển dự án sang Chờ đăng tải để đưa vào hàng chờ.';
 }
 
 function displayDay(value) {
@@ -386,6 +452,10 @@ async function saveProject(event) {
       caption: byId('project-caption').value,
       content: byId('project-content').value,
       product: byId('project-product').value,
+      productName: byId('project-product-name').value,
+      productReference: byId('project-product-reference').value,
+      account: byId('project-account').value,
+      postUrl: byId('project-post-url').value,
       completedOn: byId('completed-on').value,
       publishedOn: byId('published-on').value,
     });
@@ -412,8 +482,8 @@ byId('project-type').addEventListener('change', event => {
   draft.type = event.currentTarget.value;
   renderTypeFields();
 });
-byId('project-status').addEventListener('change', event => {
-  const status = event.currentTarget.value;
+function updatePostingDates() {
+  const status = byId('project-status').value;
   if (status !== 'working' && (!draft.id || draft.status === 'working') && !byId('completed-on').value) {
     byId('completed-on').value = localDate();
   }
@@ -421,10 +491,13 @@ byId('project-status').addEventListener('change', event => {
     byId('published-on').value = localDate();
   }
   renderDateFields();
-});
+}
+byId('project-status').addEventListener('change', updatePostingDates);
 byId('type-filter').addEventListener('change', render);
-byId('all-projects').addEventListener('click', () => showView('projects'));
-byId('weekly-report').addEventListener('click', () => showView('report'));
+for (const [view, entry] of Object.entries(views)) {
+  byId(entry.button).addEventListener('click', () => showView(view));
+}
+byId('queue-account').addEventListener('change', renderQueue);
 byId('report-date').value = localDate();
 byId('report-date').addEventListener('change', renderReport);
 byId('current-week').addEventListener('click', () => {

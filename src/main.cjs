@@ -49,6 +49,19 @@ function projectDate(value, defaultToday) {
   return value;
 }
 
+function tiktokPostUrl(value) {
+  const url = URL.parse(value);
+  if (url?.protocol === 'https:' && !url.username && !url.password && !url.port) {
+    const mainDomain = ['tiktok.com', 'www.tiktok.com', 'm.tiktok.com'].includes(url.hostname);
+    const shortDomain = ['vm.tiktok.com', 'vt.tiktok.com'].includes(url.hostname);
+    if ((mainDomain && /^\/(?:@[^/]+\/video\/\d+|t\/[a-z0-9_-]+)\/?$/i.test(url.pathname))
+      || (shortDomain && /^\/[a-z0-9_-]+\/?$/i.test(url.pathname))) {
+      return url.href;
+    }
+  }
+  throw new Error('Hãy dán link video TikTok hoặc link chia sẻ do TikTok cung cấp.');
+}
+
 async function persist(next) {
   const temporary = dataPath + '.' + randomUUID() + '.tmp';
   try {
@@ -136,6 +149,18 @@ async function start() {
     await verifyFile(target);
     shell.showItemInFolder(target);
   });
+  handle('project:open-studio', async (_event, id) => {
+    const project = state.projects.find(item => item.id === id);
+    if (project?.status !== 'queued') throw new Error('Dự án cần ở trạng thái Chờ đăng tải.');
+    if (!project.files.final) throw new Error('Hãy gắn video hoàn thiện trước khi mở TikTok Studio.');
+    await verifyFile(project.files.final);
+    await shell.openExternal('https://www.tiktok.com/tiktokstudio/upload');
+  });
+  handle('project:open-post', async (_event, id) => {
+    const project = state.projects.find(item => item.id === id);
+    if (project?.status !== 'published' || !project.postUrl) return;
+    await shell.openExternal(tiktokPostUrl(project.postUrl));
+  });
   handle('project:save', async (_event, input) => {
     const title = String(input.title ?? '').trim();
     if (!title || title.length > 120) throw new Error('Tên dự án cần từ 1 đến 120 ký tự.');
@@ -143,6 +168,15 @@ async function start() {
     const previous = state.projects.find(project => project.id === input.id);
     if (input.id && !previous) throw new Error('Không tìm thấy dự án.');
     if (!Object.hasOwn(contentTypes, input.type)) throw new Error('Loại nội dung không hợp lệ.');
+    const account = String(input.account ?? '').trim().replace(/^@/, '').toLowerCase();
+    if (account && !/^[a-z0-9._]{1,24}$/.test(account)) {
+      throw new Error('Nhập tên tài khoản TikTok, tối đa 24 ký tự, gồm chữ, số, dấu chấm hoặc gạch dưới.');
+    }
+    const link = String(input.postUrl ?? '').trim();
+    const postUrl = input.status === 'published' && link ? tiktokPostUrl(link) : '';
+    if (input.status === 'published' && !postUrl && (previous?.status !== 'published' || previous.postUrl)) {
+      throw new Error('Hãy nhập link bài TikTok để xác nhận đã đăng.');
+    }
     const files = {};
     for (const [key, field] of Object.entries(fields)) {
       const value = input.files?.[key];
@@ -179,10 +213,14 @@ async function start() {
       title,
       status: input.status,
       type: input.type,
+      account,
       completedOn,
       publishedOn,
+      postUrl,
       content: String(input.content ?? ''),
       product: String(input.product ?? '').trim(),
+      productName: String(input.productName ?? '').trim(),
+      productReference: String(input.productReference ?? '').trim(),
       caption: String(input.caption ?? ''),
       files,
       createdAt: previous?.createdAt ?? timestamp,

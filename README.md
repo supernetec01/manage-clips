@@ -6,7 +6,7 @@
 
 ### Cài trên Windows
 
-Mở `Cach-Vu-Manage-Setup-0.2.0-x64.exe` trên Windows 64-bit (x64) và làm theo hướng dẫn. Sau khi cài, mở **Cách Vũ Manage** từ menu Start. Bộ cài đã kèm môi trường chạy, nên máy không cần Node.js. Nếu đã dùng bản chạy từ mã nguồn trên cùng tài khoản Windows, ứng dụng đọc các dự án đã lưu ở vị trí cũ.
+Mở `Cach-Vu-Manage-Setup-0.3.0-x64.exe` trên Windows 64-bit (x64) và làm theo hướng dẫn. Sau khi cài, mở **Cách Vũ Manage** từ menu Start. Bộ cài đã kèm môi trường chạy, nên máy không cần Node.js. Nếu đã dùng bản chạy từ mã nguồn trên cùng tài khoản Windows, ứng dụng đọc các dự án đã lưu ở vị trí cũ.
 
 ### Chạy từ mã nguồn
 
@@ -32,6 +32,15 @@ Bản này chạy từ mã nguồn với Electron. Trên Linux cần có phiên 
 5. **Gắn lại tệp sau khi di chuyển.** Nếu đổi tên hoặc di chuyển tệp hay thư mục chứa tệp, mở dự án rồi bấm **Đổi tệp** để cập nhật đường dẫn.
 
 Ứng dụng lưu thông tin dự án và đường dẫn đầy đủ của từng tệp. Tệp gốc vẫn ở vị trí bạn chọn. Dữ liệu dự án nằm trong `projects.json` ở thư mục dữ liệu `Clipdesk`. Bản cập nhật đọc các liên kết tương đối trước đây theo thư mục cũ và lưu chúng thành đường dẫn đầy đủ trong lần ghi tiếp theo. Khi sao lưu, giữ cả `projects.json` và các tệp đã gắn.
+
+## Hàng chờ đăng TikTok
+
+1. Lưu **Tài khoản TikTok dự kiến**, video hoàn thiện và **Caption đăng tải** trong dự án. Với TikTok Store, giữ nội dung dựng video trong **Kịch bản nội bộ**.
+2. Chuyển dự án sang **Chờ đăng tải**. Trong **Hàng chờ đăng**, lọc theo tài khoản, bấm tên tệp để mở vị trí lưu hoặc **Sao chép** để lấy caption.
+3. Bấm **Mở Studio** để mở trang tải video TikTok Studio trong trình duyệt mặc định. Kiểm tra tài khoản đang đăng nhập, chọn video, dán caption và đăng trên TikTok.
+4. Khi đăng xong, quay lại bấm **Xác nhận đã đăng**, dán link video hoặc link chia sẻ TikTok, kiểm tra ngày đăng rồi lưu. Dự án rời hàng chờ và nút **Xem bài TikTok** xuất hiện trong bảng dự án. Việc mở Studio giữ nguyên trạng thái.
+
+Dự án cũ đã đánh dấu đăng vẫn có thể chỉnh sửa nếu chưa có link. Với **TikTok Affiliate**, có thể lưu **Loại sản phẩm**, **Tên sản phẩm** và **Link hoặc mã sản phẩm** để tra cứu khi gắn thẻ trên TikTok.
 
 ## Báo cáo tuần
 

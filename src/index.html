@@ -15,6 +15,7 @@
     <nav aria-label="Không gian làm việc">
       <p class="nav-label">KHÔNG GIAN LÀM VIỆC</p>
       <button id="all-projects" class="nav-button active" aria-current="page" type="button"><span data-icon="layout"></span> Dự án</button>
+      <button id="posting-queue" class="nav-button" type="button"><span data-icon="upload"></span> Hàng chờ đăng</button>
       <button id="weekly-report" class="nav-button" type="button"><span data-icon="calendar"></span> Báo cáo tuần</button>
       <button id="manage-folder" class="nav-button" type="button"><span data-icon="folder"></span> Thư mục mặc định</button>
     </nav>
@@ -58,6 +59,31 @@
         <div class="panel-foot"><span id="footer-count"></span><span><span data-icon="info"></span> Bấm vào tên tệp để mở vị trí lưu</span></div>
       </section>
     </div>
+    <div class="content" id="queue-view" hidden>
+      <header class="page-heading">
+        <div><h1>Hàng chờ đăng</h1><p>Mở TikTok Studio, chọn video và dán caption. Sau khi đăng, lưu link bài để xác nhận.</p></div>
+      </header>
+      <section class="project-panel" aria-labelledby="queue-title">
+        <div class="panel-heading"><h2 id="queue-title">Video chờ đăng</h2><span id="queue-count" class="count"></span></div>
+        <div class="toolbar">
+          <div class="toolbar-controls">
+            <label for="queue-account">Tài khoản TikTok</label>
+            <select id="queue-account"></select>
+          </div>
+        </div>
+        <div class="table-scroll">
+          <table class="queue-table">
+            <thead><tr><th scope="col">Dự án</th><th scope="col">Tài khoản</th><th scope="col">Video hoàn thiện</th><th scope="col">Caption</th><th scope="col">Thao tác</th></tr></thead>
+            <tbody id="queue-projects"></tbody>
+          </table>
+        </div>
+        <div class="empty" id="queue-empty" hidden>
+          <span class="empty-icon" data-icon="upload"></span>
+          <h3>Chưa có video chờ đăng</h3>
+          <p id="queue-empty-detail"></p>
+        </div>
+      </section>
+    </div>
     <div class="content" id="report-view" hidden>
       <header class="page-heading">
         <div><h1>Báo cáo tuần</h1><p id="week-range"></p></div>
@@ -97,13 +123,22 @@
           <label>Tên dự án<input id="project-title" required maxlength="120" placeholder="Nhập tên dự án" autofocus></label>
           <label>Loại nội dung<select id="project-type"></select></label>
           <label>Trạng thái<select id="project-status"></select></label>
+          <label>Tài khoản TikTok dự kiến<input id="project-account" maxlength="25" placeholder="Ví dụ: @cachvu"></label>
           <label id="completed-field" hidden>Ngày hoàn thành<input id="completed-on" type="date"></label>
           <label id="published-field" hidden>Ngày đăng tải<input id="published-on" type="date"></label>
+          <label id="post-link-field" class="full-field" hidden>Link bài TikTok<input id="project-post-url" type="url" placeholder="https://www.tiktok.com/@tai-khoan/video/…"></label>
         </div>
         <div class="form-section"><h3>Tệp dự án</h3><p>Mỗi tệp có thể nằm ở một thư mục khác nhau.</p><div id="file-fields"></div></div>
-        <label id="caption-field">Caption đăng tải<textarea id="project-caption" rows="3" placeholder="Nhập caption đăng tải…"></textarea></label>
-        <label id="content-field" hidden>Content<textarea id="project-content" rows="3" placeholder="Nhập nội dung hoặc kịch bản video…"></textarea></label>
-        <label id="product-field" hidden>Loại sản phẩm gắn thẻ<input id="project-product" placeholder="Ví dụ: mỹ phẩm, đồ gia dụng"></label>
+        <label id="content-field" hidden>Kịch bản nội bộ<textarea id="project-content" rows="3" placeholder="Nhập nội dung hoặc kịch bản video…"></textarea></label>
+        <label>Caption đăng tải<textarea id="project-caption" rows="3" placeholder="Nhập lời mô tả sẽ dán vào TikTok…"></textarea></label>
+        <section class="form-section" id="product-field" hidden aria-labelledby="product-title">
+          <h3 id="product-title">Sản phẩm gắn thẻ</h3>
+          <div class="form-grid product-grid">
+            <label>Loại sản phẩm<input id="project-product" placeholder="Ví dụ: đồ gia dụng"></label>
+            <label>Tên sản phẩm<input id="project-product-name" placeholder="Ví dụ: máy xay mini 300 ml"></label>
+            <label>Link hoặc mã sản phẩm<input id="project-product-reference" placeholder="Dán link hoặc nhập mã sản phẩm"></label>
+          </div>
+        </section>
       </div>
       <p id="form-error" class="form-error" role="alert" hidden></p>
       <div class="dialog-actions"><button id="cancel-editor" class="button secondary" type="button">Hủy</button><button id="save-project" class="button primary" type="submit">Lưu dự án</button></div>
