@@ -18,6 +18,7 @@ const icons = {
   audio: '<path d="M3 11v2m4-5v8m5-12v16m5-12v8m4-5v2"/>',
   subtitle: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 12h3m4 0h3M7 15h10"/>',
   edit: '<path d="m14 6 4 4M5 19l4-1 10-10a2.8 2.8 0 0 0-4-4L5 14l-1 5Z"/>',
+  calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4m8-4v4M8 15h2m4 0h2"/>',
   copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
 };
 const statuses = {
@@ -26,17 +27,12 @@ const statuses = {
   queued: { label: 'Chờ đăng tải', icon: 'upload' },
   published: { label: 'Đã đăng tải', icon: 'check' },
 };
-const fields = {
-  source: { label: 'Video gốc', icon: 'film', formats: '.mp4, .mov, .mkv…' },
-  audio: { label: 'Âm thanh gốc', icon: 'audio', formats: '.mp3, .wav, .m4a…' },
-  subtitle: { label: 'Bản dịch tiếng Việt', icon: 'subtitle', formats: '.srt' },
-  final: { label: 'Video hoàn thiện', icon: 'film', formats: '.mp4, .mov, .mkv…' },
-};
 const dateFormat = new Intl.DateTimeFormat('vi-VN', { dateStyle: 'short' });
 const editor = byId('editor');
 let state = { folder: '', projects: [] };
 let filter = 'all';
 let draft;
+let activeView = 'projects';
 let toastTimer;
 
 function icon(name) {
@@ -104,8 +100,10 @@ function render() {
   const focusInStats = stats.contains(document.activeElement);
   stats.replaceChildren();
   filters.replaceChildren();
+  const typeFilter = byId('type-filter').value;
+  const projects = state.projects.filter(project => typeFilter === 'all' || project.type === typeFilter);
   for (const [key, status] of Object.entries(statuses)) {
-    const count = key === 'all' ? state.projects.length : state.projects.filter(p => p.status === key).length;
+    const count = key === 'all' ? projects.length : projects.filter(p => p.status === key).length;
     const card = button('', 'stat ' + key, () => applyFilter(key));
     card.innerHTML = '<span class="stat-icon">' + icon(status.icon) + '</span>';
     const summary = element('span', 'stat-summary');
@@ -132,23 +130,24 @@ function render() {
   byId('choose-folder').textContent = state.folder ? 'Đổi thư mục' : 'Chọn thư mục';
 
   const query = byId('search').value.trim().toLocaleLowerCase('vi');
-  const matches = state.projects.filter(project =>
+  const matches = projects.filter(project =>
     (filter === 'all' || project.status === filter)
-    && [project.title, project.caption, ...Object.values(project.files)]
-      .some(value => value.toLocaleLowerCase('vi').includes(query)),
+    && [project.title, project.caption, project.content, project.product, ...Object.values(project.files).flat()]
+      .some(value => value?.toLocaleLowerCase('vi').includes(query)),
   );
   byId('projects').replaceChildren(...matches.map(projectRow));
-  byId('result-count').textContent = String(state.projects.length);
+  byId('result-count').textContent = String(matches.length);
   byId('footer-count').textContent = matches.length + ' / ' + state.projects.length + ' dự án';
   const empty = byId('empty');
   empty.hidden = matches.length > 0;
-  const firstProject = !state.projects.length && !query && filter === 'all';
+  const firstProject = !state.projects.length && !query && filter === 'all' && typeFilter === 'all';
   byId('empty-title').textContent = firstProject ? 'Chưa có dự án nào' : 'Không tìm thấy dự án';
   byId('empty-description').textContent = firstProject
     ? 'Thêm dự án đầu tiên để tập hợp tệp nguồn và theo dõi tiến độ.'
     : 'Đổi bộ lọc hoặc thử từ khóa khác.';
   byId('empty-action').textContent = firstProject ? 'Thêm dự án' : 'Xóa bộ lọc';
   byId('empty-action').onclick = firstProject ? () => openEditor() : resetFilters;
+  if (activeView === 'report') renderReport();
 }
 
 function projectRow(project) {
@@ -156,7 +155,7 @@ function projectRow(project) {
   const projectCell = element('td');
   const projectButton = button(project.title, 'project-title', () => openEditor(project));
   projectButton.title = project.title;
-  projectCell.append(projectButton, element('span', 'project-date', dateFormat.format(new Date(project.updatedAt))));
+  projectCell.append(projectButton, element('span', 'project-type ' + project.type, contentTypes[project.type].label));
   row.append(projectCell);
 
   const statusCell = element('td');
@@ -165,34 +164,41 @@ function projectRow(project) {
   statusCell.append(badge);
   row.append(statusCell);
 
-  for (const [key, field] of Object.entries(fields)) {
+  for (const [key, field] of Object.entries(fileFields)) {
     const cell = element('td');
-    const file = project.files[key];
-    if (file) {
-      const link = button('', 'file-link', () => attempt(() => api.revealFile(project.id, key)), field.icon);
-      link.append(element('span', '', basename(file)));
-      link.title = 'Mở vị trí · ' + file;
-      cell.append(link);
+    const files = project.files[key];
+    if (contentTypes[project.type].files.includes(key) && (field.multiple ? files.length : files)) {
+      if (field.multiple && files.length > 1) {
+        cell.append(button(files.length + ' tệp', 'file-link', () => openEditor(project, key), 'layers'));
+      } else {
+        cell.append(fileLocationButton(project.id, key, field.multiple ? files[0] : files));
+      }
     } else {
       cell.append(element('span', 'missing', '—'));
     }
     row.append(cell);
   }
 
-  const captionCell = element('td');
-  if (project.caption.trim()) {
-    const caption = button('', 'file-link caption-link', () => attempt(async () => {
-      await navigator.clipboard.writeText(project.caption);
-      showMessage('Đã sao chép caption.');
+  const textCell = element('td');
+  const text = project.type === 'store' ? project.content : project.caption;
+  if (text?.trim()) {
+    const label = project.type === 'store' ? 'content' : 'caption';
+    const copy = button('', 'file-link caption-link', () => attempt(async () => {
+      await navigator.clipboard.writeText(text);
+      showMessage('Đã sao chép ' + label + '.');
     }), 'copy');
-    caption.append(element('span', '', project.caption));
-    caption.title = 'Sao chép caption';
-    caption.setAttribute('aria-label', 'Sao chép caption của ' + project.title);
-    captionCell.append(caption);
-  } else {
-    captionCell.append(element('span', 'missing', '—'));
+    copy.append(element('span', '', text));
+    copy.title = 'Sao chép ' + label;
+    copy.setAttribute('aria-label', 'Sao chép ' + label + ' của ' + project.title);
+    textCell.append(copy);
   }
-  row.append(captionCell);
+  if (project.type === 'affiliate' && project.product) {
+    const product = element('span', 'project-product', project.product);
+    product.title = 'Loại sản phẩm: ' + project.product;
+    textCell.append(product);
+  }
+  if (!textCell.hasChildNodes()) textCell.append(element('span', 'missing', '—'));
+  row.append(textCell);
   const action = element('td');
   const edit = button('', 'icon-button', () => openEditor(project), 'edit');
   edit.title = 'Chỉnh sửa dự án';
@@ -204,6 +210,7 @@ function projectRow(project) {
 
 function resetFilters() {
   byId('search').value = '';
+  byId('type-filter').value = 'all';
   applyFilter('all');
 }
 
@@ -212,53 +219,156 @@ async function chooseFolder() {
   render();
 }
 
-function openEditor(project) {
-  draft = project ? { ...project, files: { ...project.files } } : { files: {}, status: 'working' };
+function openEditor(project, focusField) {
+  const selectedType = byId('type-filter').value;
+  draft = project
+    ? { ...project, files: { ...project.files } }
+    : { files: { source: [] }, status: 'working', type: selectedType === 'all' ? 'translation' : selectedType };
   byId('editor-title').textContent = project ? 'Chỉnh sửa dự án' : 'Dự án mới';
   byId('project-title').value = draft.title ?? '';
   byId('project-status').value = draft.status;
+  byId('project-type').value = draft.type;
   byId('project-caption').value = draft.caption ?? '';
+  byId('project-content').value = draft.content ?? '';
+  byId('project-product').value = draft.product ?? '';
+  byId('completed-on').value = draft.completedOn ?? '';
+  byId('published-on').value = draft.publishedOn ?? '';
+  byId('completed-on').max = localDate();
+  byId('published-on').max = localDate();
+  renderDateFields();
   byId('form-error').hidden = true;
-  renderFileFields();
+  renderTypeFields();
   editor.showModal();
+  if (focusField) byId('file-fields').querySelector('[data-field="' + focusField + '"]').focus();
+}
+
+function renderTypeFields() {
+  byId('caption-field').hidden = draft.type === 'store';
+  byId('content-field').hidden = draft.type !== 'store';
+  byId('product-field').hidden = draft.type !== 'affiliate';
+  renderFileFields();
+}
+
+function renderDateFields() {
+  const status = byId('project-status').value;
+  byId('completed-field').hidden = status === 'working';
+  byId('published-field').hidden = status !== 'published';
+}
+
+function fileLocationButton(id, key, filepath) {
+  const link = button('', 'file-link', () => attempt(() => api.revealFile(id, key, filepath)), fileFields[key].icon);
+  link.append(element('span', '', basename(filepath)));
+  link.title = 'Mở vị trí · ' + filepath;
+  return link;
 }
 
 function renderFileFields() {
   const container = byId('file-fields');
+  const saved = state.projects.find(project => project.id === draft.id);
   container.replaceChildren();
-  for (const [key, field] of Object.entries(fields)) {
+  for (const key of contentTypes[draft.type].files) {
+    const field = fileFields[key];
+    const label = draft.type === 'store' && key === 'source' ? 'Source gốc' : field.label;
+    const filepath = draft.files[key];
+    const files = field.multiple ? filepath : filepath ? [filepath] : [];
     const row = element('div', 'file-field');
     const glyph = element('span', 'field-icon');
     glyph.innerHTML = icon(field.icon);
     const details = element('div', 'file-details');
-    const filepath = draft.files[key];
-    const filename = element('span', '', filepath ? basename(filepath) : field.formats);
-    filename.title = filepath || '';
-    details.append(element('strong', '', field.label), filename);
-    const pick = button(filepath ? 'Đổi tệp' : 'Chọn tệp', 'button secondary compact', () => attempt(async () => {
+    const formats = field.extensions.slice(0, 3).map(ext => '.' + ext).join(', ') + (field.extensions.length > 3 ? '…' : '');
+    const description = files.length ? files.length + ' tệp đã gắn' : formats;
+    details.append(element('strong', '', label), element('span', '', description));
+    const chooseLabel = field.multiple ? 'Thêm tệp' : filepath ? 'Đổi tệp' : 'Chọn tệp';
+    const focusButton = () => container.querySelector('[data-field="' + key + '"]').focus();
+    const pick = button(chooseLabel, 'button secondary compact', () => attempt(async () => {
       byId('form-error').hidden = true;
-      const file = await api.chooseFile(key);
-      if (file !== null) {
-        draft.files[key] = file;
+      const currentDraft = draft;
+      const selected = await api.chooseFile(key);
+      if (selected && editor.open && draft === currentDraft) {
+        draft.files[key] = field.multiple ? [...new Set([...draft.files[key], ...selected])] : selected;
         renderFileFields();
-        container.querySelector('[data-field="' + key + '"]').focus();
+        focusButton();
       }
     }, pick));
     pick.dataset.field = key;
-    pick.setAttribute('aria-label', (filepath ? 'Đổi ' : 'Chọn ') + field.label);
+    pick.setAttribute('aria-label', chooseLabel + ' · ' + label);
     row.append(glyph, details, pick);
-    if (filepath) {
+    container.append(row);
+    if (!files.length) continue;
+
+    const list = element('ul', 'source-list');
+    for (const file of files) {
+      const item = element('li');
+      const alreadySaved = field.multiple ? saved?.files[key].includes(file) : saved?.files[key] === file;
+      const display = alreadySaved ? fileLocationButton(saved.id, key, file) : element('span', 'filename', basename(file));
+      display.title = file;
       const remove = button('', 'icon-button', () => {
-        delete draft.files[key];
+        draft.files[key] = field.multiple ? draft.files[key].filter(value => value !== file) : '';
         byId('form-error').hidden = true;
         renderFileFields();
-        container.querySelector('[data-field="' + key + '"]').focus();
+        focusButton();
       }, 'x');
-      remove.setAttribute('aria-label', 'Bỏ liên kết ' + field.label);
-      row.append(remove);
+      remove.setAttribute('aria-label', 'Bỏ liên kết ' + basename(file));
+      item.append(display, remove);
+      list.append(item);
     }
-    container.append(row);
+    container.append(list);
   }
+}
+
+function showView(view) {
+  activeView = view;
+  const isReport = view === 'report';
+  byId('project-view').hidden = isReport;
+  byId('report-view').hidden = !isReport;
+  byId('view-label').textContent = isReport ? 'Báo cáo tuần' : 'Dự án';
+  byId('all-projects').classList.toggle('active', !isReport);
+  byId('weekly-report').classList.toggle('active', isReport);
+  byId('all-projects').setAttribute('aria-current', isReport ? 'false' : 'page');
+  byId('weekly-report').setAttribute('aria-current', isReport ? 'page' : 'false');
+  if (isReport) renderReport();
+  window.scrollTo(0, 0);
+}
+
+function displayDay(value) {
+  return value ? dateFormat.format(new Date(value + 'T12:00:00')) : '—';
+}
+
+function renderReport() {
+  const { start, end } = calendarWeek(byId('report-date').value || localDate());
+  byId('week-range').textContent = displayDay(start) + ' – ' + displayDay(end) + ' · Thứ Hai đến Chủ nhật';
+  const inWeek = date => Boolean(date && date >= start && date <= end);
+  const weekly = state.projects.filter(project => inWeek(project.completedOn) || inWeek(project.publishedOn));
+  const summaryRow = (label, projects) => {
+    const row = element('tr');
+    const heading = element('th', '', label);
+    heading.scope = 'row';
+    row.append(heading,
+      element('td', '', String(projects.filter(project => inWeek(project.completedOn)).length)),
+      element('td', '', String(projects.filter(project => inWeek(project.publishedOn)).length)),
+    );
+    return row;
+  };
+  byId('report-summary').replaceChildren(...Object.entries(contentTypes).map(([key, type]) =>
+    summaryRow(type.label, weekly.filter(project => project.type === key)),
+  ));
+  byId('weekly-completed').textContent = weekly.filter(project => inWeek(project.completedOn)).length;
+  byId('weekly-published').textContent = weekly.filter(project => inWeek(project.publishedOn)).length;
+
+  const missingDates = state.projects.filter(project =>
+    (project.status !== 'working' && !project.completedOn) || (project.status === 'published' && !project.publishedOn),
+  ).length;
+  byId('report-note').hidden = missingDates === 0;
+  byId('report-note').textContent = missingDates + ' dự án còn thiếu ngày. Bổ sung ngày trong dự án để tính vào cột tương ứng.';
+  byId('report-empty').hidden = weekly.length > 0;
+  byId('report-details').replaceChildren(...weekly.map(project => {
+    const row = element('tr');
+    const title = element('td');
+    title.append(button(project.title, 'project-title', () => openEditor(project)));
+    row.append(title, element('td', '', contentTypes[project.type].label),
+      element('td', '', displayDay(project.completedOn)), element('td', '', displayDay(project.publishedOn)));
+    return row;
+  }));
 }
 
 async function saveProject(event) {
@@ -274,9 +384,13 @@ async function saveProject(event) {
       title: byId('project-title').value,
       status: byId('project-status').value,
       caption: byId('project-caption').value,
+      content: byId('project-content').value,
+      product: byId('project-product').value,
+      completedOn: byId('completed-on').value,
+      publishedOn: byId('published-on').value,
     });
     editor.close();
-    resetFilters();
+    render();
     showMessage(editing ? 'Đã lưu thay đổi.' : 'Đã thêm dự án.');
   } catch (error) {
     errorLabel.textContent = errorMessage(error);
@@ -290,11 +404,38 @@ for (const node of document.querySelectorAll('[data-icon]')) node.innerHTML = ic
 for (const status of ['working', 'queued', 'published']) {
   byId('project-status').append(new Option(statuses[status].label, status));
 }
-byId('all-projects').addEventListener('click', resetFilters);
+for (const [key, type] of Object.entries(contentTypes)) {
+  byId('type-filter').append(new Option(type.label, key));
+  byId('project-type').append(new Option(type.label, key));
+}
+byId('project-type').addEventListener('change', event => {
+  draft.type = event.currentTarget.value;
+  renderTypeFields();
+});
+byId('project-status').addEventListener('change', event => {
+  const status = event.currentTarget.value;
+  if (status !== 'working' && (!draft.id || draft.status === 'working') && !byId('completed-on').value) {
+    byId('completed-on').value = localDate();
+  }
+  if (status === 'published' && draft.status !== 'published' && !byId('published-on').value) {
+    byId('published-on').value = localDate();
+  }
+  renderDateFields();
+});
+byId('type-filter').addEventListener('change', render);
+byId('all-projects').addEventListener('click', () => showView('projects'));
+byId('weekly-report').addEventListener('click', () => showView('report'));
+byId('report-date').value = localDate();
+byId('report-date').addEventListener('change', renderReport);
+byId('current-week').addEventListener('click', () => {
+  byId('report-date').value = localDate();
+  renderReport();
+});
 byId('new-project').addEventListener('click', () => openEditor());
 byId('search').addEventListener('input', render);
 byId('choose-folder').addEventListener('click', event => attempt(chooseFolder, event.currentTarget));
 byId('manage-folder').addEventListener('click', () => {
+  if (activeView !== 'projects') showView('projects');
   byId('choose-folder').scrollIntoView({ block: 'nearest' });
   byId('choose-folder').focus();
 });

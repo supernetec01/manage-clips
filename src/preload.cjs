@@ -5,6 +5,6 @@ contextBridge.exposeInMainWorld('cachVuManage', {
   chooseFolder: () => ipcRenderer.invoke('folder:choose'),
   openFolder: () => ipcRenderer.invoke('folder:open'),
   chooseFile: key => ipcRenderer.invoke('file:choose', key),
-  revealFile: (id, key) => ipcRenderer.invoke('file:reveal', id, key),
+  revealFile: (id, key, filename) => ipcRenderer.invoke('file:reveal', id, key, filename),
   saveProject: project => ipcRenderer.invoke('project:save', project),
 });

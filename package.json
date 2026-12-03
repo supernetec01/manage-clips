@@ -1,11 +1,12 @@
 {
   "name": "cach-vu-manage",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Quản lý dự án video trên máy tính",
   "main": "src/main.cjs",
   "scripts": {
     "start": "electron .",
-    "check": "node --check src/main.cjs && node --check src/preload.cjs && node --check src/renderer.js"
+    "build:win": "electron-builder --win nsis --x64 --publish never",
+    "check": "node --check src/catalog.js && node --check src/main.cjs && node --check src/preload.cjs && node --check src/renderer.js"
   },
   "repository": {
     "type": "git",
@@ -17,7 +18,23 @@
   },
   "homepage": "https://github.com/supernetec01/manage-clips#readme",
   "productName": "Cách Vũ Manage",
+  "build": {
+    "appId": "com.supernetec01.cachvumanage",
+    "files": [
+      "src/**"
+    ],
+    "win": {
+      "signExecutable": false
+    },
+    "nsis": {
+      "artifactName": "Cach-Vu-Manage-Setup-${version}-${arch}.${ext}",
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "deleteAppDataOnUninstall": false
+    }
+  },
   "devDependencies": {
-    "electron": "45.6.0"
+    "electron": "45.6.0",
+    "electron-builder": "26.18.0"
   }
 }

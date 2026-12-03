@@ -4,6 +4,12 @@
 
 ## Chạy trên máy tính
 
+### Cài trên Windows
+
+Mở `Cach-Vu-Manage-Setup-0.2.0-x64.exe` trên Windows 64-bit (x64) và làm theo hướng dẫn. Sau khi cài, mở **Cách Vũ Manage** từ menu Start. Bộ cài đã kèm môi trường chạy, nên máy không cần Node.js. Nếu đã dùng bản chạy từ mã nguồn trên cùng tài khoản Windows, ứng dụng đọc các dự án đã lưu ở vị trí cũ.
+
+### Chạy từ mã nguồn
+
 1. Giải nén mã nguồn và mở PowerShell hoặc Terminal trong thư mục chứa `package.json`.
 2. Cài [Node.js 24 LTS](https://nodejs.org/) nếu máy chưa có Node.js.
 3. Chạy hai lệnh sau. Lần đầu cần Internet để tải Electron.
@@ -15,19 +21,25 @@
 
 Bản này chạy từ mã nguồn với Electron. Trên Linux cần có phiên desktop và Chromium sandbox hoạt động. Có thể kiểm tra cú pháp mã nguồn bằng `npm run check`.
 
+Để tự tạo bộ cài trên Windows x64, chạy `npm ci` rồi `npm run build:win`. Bộ cài được ghi vào thư mục `dist`.
+
 ## Luồng làm việc
 
 1. **Chọn thư mục mặc định nếu cần.** Thư mục này chỉ là nơi hộp chọn tệp mở đầu tiên. Bạn có thể chọn mỗi tệp từ một thư mục hoặc ổ đĩa khác nhau.
-2. **Thêm dự án.** Bấm **Dự án mới**, nhập tên và gắn video gốc, âm thanh gốc, phụ đề tiếng Việt `.srt` và video hoàn thiện. Các tệp và caption có thể bổ sung dần. Trạng thái mặc định là **Chưa xong**.
-3. **Cập nhật tiến độ.** Bấm vào tên dự án hoặc biểu tượng bút để sửa, sau đó chọn **Chờ đăng tải** hoặc **Đã đăng tải** khi phù hợp. Bấm ô thống kê để lọc, hoặc dùng ô tìm kiếm theo tên, caption hay tên tệp.
+2. **Thêm dự án.** Bấm **Dự án mới**, nhập tên, rồi chọn **Dịch phim**, **TikTok Store** hoặc **TikTok Affiliate**. Với video nguồn, dùng **Thêm tệp** để chọn nhiều clip cùng lúc hoặc bổ sung từ thư mục khác. Bấm số lượng tệp trong bảng để xem danh sách và mở từng vị trí lưu. Dữ liệu từ phiên bản cũ được xếp mặc định vào Dịch phim và một đường dẫn nguồn cũ trở thành danh sách một tệp.
+3. **Cập nhật tiến độ.** Chọn **Chờ đăng tải** khi hoàn thành video và **Đã đăng tải** sau khi đăng. Ứng dụng điền ngày theo máy khi chuyển trạng thái. Bạn có thể sửa ngày trong biểu mẫu. Dùng bộ lọc loại nội dung, trạng thái hoặc ô tìm kiếm để tìm dự án.
 4. **Tìm tệp và sao chép caption.** Bấm tên tệp trong bảng để hiện vị trí lưu trong trình quản lý tệp của hệ điều hành. Bấm caption để sao chép nguyên văn.
 5. **Gắn lại tệp sau khi di chuyển.** Nếu đổi tên hoặc di chuyển tệp hay thư mục chứa tệp, mở dự án rồi bấm **Đổi tệp** để cập nhật đường dẫn.
 
 Ứng dụng lưu thông tin dự án và đường dẫn đầy đủ của từng tệp. Tệp gốc vẫn ở vị trí bạn chọn. Dữ liệu dự án nằm trong `projects.json` ở thư mục dữ liệu `Clipdesk`. Bản cập nhật đọc các liên kết tương đối trước đây theo thư mục cũ và lưu chúng thành đường dẫn đầy đủ trong lần ghi tiếp theo. Khi sao lưu, giữ cả `projects.json` và các tệp đã gắn.
 
+## Báo cáo tuần
+
+Mở **Báo cáo tuần** rồi chọn một ngày trong tuần muốn xem. Bảng tính từ thứ Hai đến Chủ nhật theo lịch trên máy. **Video hoàn thành** dựa trên ngày hoàn thành, còn **Video đã đăng** dựa trên ngày đăng. Một dự án có thể xuất hiện ở hai tuần khác nhau nếu hai ngày rơi vào hai tuần khác nhau. Dự án cũ thiếu ngày chỉ được tính khi đã bổ sung ngày tương ứng. Khi sửa trạng thái về **Chưa xong**, ngày hoàn thành và đăng được xóa khỏi báo cáo. Khi sửa từ **Đã đăng tải** về **Chờ đăng tải**, chỉ ngày đăng bị xóa.
+
 ## Lỗi chọn tệp và cách xử lý
 
-Trong biểu mẫu dự án, bấm **Chọn tệp** ở đúng dòng, rồi chọn trực tiếp tệp trong hộp thoại. Ví dụ, chọn `video.mp4` ở dòng **Video gốc**, `am-thanh.mp3` ở dòng **Âm thanh gốc** và `phu-de.srt` ở dòng **Bản dịch tiếng Việt**. Trên Windows, bạn cũng có thể dán đường dẫn đầy đủ vào ô **File name** và bấm **Gắn tệp**.
+Trong biểu mẫu dự án, bấm **Chọn tệp** hoặc **Thêm tệp** ở đúng dòng, rồi chọn trực tiếp tệp trong hộp thoại. Ví dụ, chọn `video.mp4` ở dòng **Video gốc**, `am-thanh.mp3` ở dòng **Âm thanh gốc** và `phu-de.srt` ở dòng **Bản dịch tiếng Việt**. Trên Windows, bạn cũng có thể dán đường dẫn đầy đủ vào ô **File name** và bấm **Gắn tệp**.
 
 | Hiện tượng | Cách xử lý |
 | --- | --- |

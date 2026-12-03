@@ -3,12 +3,8 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const { randomUUID } = require('node:crypto');
 
-const fields = {
-  source: { name: 'Video gốc', extensions: ['mp4', 'mov', 'mkv', 'webm', 'avi', 'm4v'] },
-  audio: { name: 'Âm thanh gốc', extensions: ['mp3', 'wav', 'm4a', 'aac', 'flac', 'ogg', 'opus', 'aiff'] },
-  subtitle: { name: 'Bản dịch tiếng Việt', extensions: ['srt'] },
-  final: { name: 'Video hoàn thiện', extensions: ['mp4', 'mov', 'mkv', 'webm', 'avi', 'm4v'] },
-};
+const { fileFields: fields, contentTypes, typeOf, localDate } = require('./catalog.js');
+
 const statuses = ['working', 'queued', 'published'];
 let state;
 let queue = Promise.resolve();
@@ -40,8 +36,17 @@ async function verifyFile(filename) {
 
 function validateExtension(filename, field) {
   if (typeof filename !== 'string' || !field.extensions.includes(path.extname(filename).slice(1).toLowerCase())) {
-    throw new Error(field.name + ' hỗ trợ: ' + field.extensions.map(ext => '.' + ext).join(', ') + '.');
+    throw new Error(field.label + ' hỗ trợ: ' + field.extensions.map(ext => '.' + ext).join(', ') + '.');
   }
+}
+
+function projectDate(value, defaultToday) {
+  if (!value) return defaultToday ? localDate() : '';
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)
+    || localDate(new Date(value + 'T12:00:00')) !== value || value > localDate()) {
+    throw new Error('Ngày hoàn thành hoặc ngày đăng tải không hợp lệ hoặc nằm trong tương lai.');
+  }
+  return value;
 }
 
 async function persist(next) {
@@ -68,11 +73,18 @@ async function start() {
     if (error.code !== 'ENOENT') throw error;
     state = { folder: '', projects: [] };
   }
-  // Older profiles stored links relative to the selected folder.
-  if (state.folder) {
-    for (const project of state.projects) {
-      for (const [key, filename] of Object.entries(project.files)) {
-        if (filename && !path.isAbsolute(filename)) project.files[key] = path.resolve(state.folder, filename);
+  // Normalize single source and relative links from older profiles.
+  for (const project of state.projects) {
+    project.type = typeOf(project);
+    for (const [key, field] of Object.entries(fields)) {
+      const value = project.files[key];
+      const absolute = filename => state.folder && !path.isAbsolute(filename)
+        ? path.resolve(state.folder, filename)
+        : filename;
+      if (field.multiple) {
+        project.files[key] = (Array.isArray(value) ? value : [value]).filter(Boolean).map(absolute);
+      } else {
+        project.files[key] = value ? absolute(value) : '';
       }
     }
   }
@@ -99,25 +111,28 @@ async function start() {
     if (!Object.hasOwn(fields, key)) throw new Error('Loại tệp không hợp lệ.');
     const field = fields[key];
     const result = await dialog.showOpenDialog(windowOf(event), {
-      title: 'Chọn ' + field.name.toLowerCase(),
+      title: 'Chọn ' + field.label.toLowerCase(),
       buttonLabel: 'Gắn tệp',
       defaultPath: state.folder || app.getPath('documents'),
-      properties: ['openFile'],
+      properties: field.multiple ? ['openFile', 'multiSelections'] : ['openFile'],
       filters: [
-        { name: field.name, extensions: field.extensions },
+        { name: field.label, extensions: field.extensions },
         { name: 'Tất cả tệp', extensions: ['*'] },
       ],
     });
     if (result.canceled) return null;
-    const selected = result.filePaths[0];
-    validateExtension(selected, field);
-    await verifyFile(selected);
-    return selected;
+    for (const filename of result.filePaths) {
+      validateExtension(filename, field);
+      await verifyFile(filename);
+    }
+    return field.multiple ? result.filePaths : result.filePaths[0];
   });
-  handle('file:reveal', async (_event, id, key) => {
+  handle('file:reveal', async (_event, id, key, filename) => {
     const project = state.projects.find(item => item.id === id);
-    if (!Object.hasOwn(fields, key) || !project?.files[key]) return;
-    const target = project.files[key];
+    if (!Object.hasOwn(fields, key) || !project) return;
+    const value = project.files[key];
+    const target = fields[key].multiple ? value.find(file => file === filename) : value;
+    if (!target) return;
     await verifyFile(target);
     shell.showItemInFolder(target);
   });
@@ -127,20 +142,47 @@ async function start() {
     if (!statuses.includes(input.status)) throw new Error('Trạng thái không hợp lệ.');
     const previous = state.projects.find(project => project.id === input.id);
     if (input.id && !previous) throw new Error('Không tìm thấy dự án.');
+    if (!Object.hasOwn(contentTypes, input.type)) throw new Error('Loại nội dung không hợp lệ.');
     const files = {};
     for (const [key, field] of Object.entries(fields)) {
-      const filename = input.files?.[key] || '';
-      if (filename && filename !== previous?.files[key]) {
-        validateExtension(filename, field);
-        await verifyFile(filename);
+      const value = input.files?.[key];
+      if (field.multiple) {
+        if (!Array.isArray(value)) throw new Error('Danh sách video gốc không hợp lệ.');
+        const paths = [...new Set(value)];
+        const oldPaths = new Set(previous?.files[key]);
+        for (const filename of paths.filter(file => !oldPaths.has(file))) {
+          validateExtension(filename, field);
+          await verifyFile(filename);
+        }
+        files[key] = paths;
+      } else {
+        const filename = value || '';
+        if (filename && filename !== previous?.files[key]) {
+          validateExtension(filename, field);
+          await verifyFile(filename);
+        }
+        files[key] = filename;
       }
-      files[key] = filename;
+    }
+    const completedOn = input.status === 'working' ? '' : projectDate(
+      input.completedOn, !previous || previous.status === 'working',
+    );
+    const publishedOn = input.status !== 'published' ? '' : projectDate(
+      input.publishedOn, previous?.status !== 'published',
+    );
+    if (completedOn && publishedOn && publishedOn < completedOn) {
+      throw new Error('Ngày đăng tải phải bằng hoặc sau ngày hoàn thành.');
     }
     const timestamp = new Date().toISOString();
     const project = {
       id: previous?.id ?? randomUUID(),
       title,
       status: input.status,
+      type: input.type,
+      completedOn,
+      publishedOn,
+      content: String(input.content ?? ''),
+      product: String(input.product ?? '').trim(),
       caption: String(input.caption ?? ''),
       files,
       createdAt: previous?.createdAt ?? timestamp,
