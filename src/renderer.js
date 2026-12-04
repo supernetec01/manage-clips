@@ -39,6 +39,7 @@ const views = {
   channels: { panel: 'channels-view', button: 'manage-channels', label: 'Kênh' },
   projects: { panel: 'project-view', button: 'all-projects', label: 'Dự án' },
   queue: { panel: 'queue-view', button: 'posting-queue', label: 'Hàng chờ đăng' },
+  calendar: { panel: 'calendar-view', button: 'posting-calendar', label: 'Lịch đăng' },
   report: { panel: 'report-view', button: 'weekly-report', label: 'Báo cáo tuần' },
 };
 let toastTimer;
@@ -184,6 +185,7 @@ function render() {
   if (activeView === 'report') renderReport();
   if (activeView === 'queue') renderQueue();
   if (activeView === 'channels') renderChannels();
+  if (activeView === 'calendar') renderCalendar();
 }
 
 function projectTitleCell(project) {
@@ -194,6 +196,9 @@ function projectTitleCell(project) {
   const channel = element('span', 'project-channel', channelLabel(channelFor(project.channelId)));
   channel.title = channel.textContent;
   projectCell.append(channel);
+  if (project.scheduledFor) {
+    projectCell.append(element('span', 'project-planned', 'Lịch đăng: ' + scheduledLabel(project.scheduledFor)));
+  }
   return projectCell;
 }
 
@@ -267,7 +272,7 @@ async function chooseFolder() {
   render();
 }
 
-function openEditor(project, focusField) {
+function openEditor(project, focusField, options = {}) {
   const selectedType = byId('type-filter').value;
   draft = project
     ? { ...project, files: { ...project.files } }
@@ -276,7 +281,7 @@ function openEditor(project, focusField) {
   byId('project-title').value = draft.title ?? '';
   byId('project-status').value = draft.status;
   byId('project-type').value = draft.type;
-  const selectedChannel = byId('channel-filter').value;
+  const selectedChannel = options.channelId || byId('channel-filter').value;
   const channel = channelFor(selectedChannel);
   const channelId = project ? project.channelId : channel && !channel.archived ? channel.id : '';
   const channelSelect = byId('project-channel');
@@ -297,10 +302,12 @@ function openEditor(project, focusField) {
   byId('completed-on').max = localDate();
   byId('published-on').max = localDate();
   renderDateFields();
+  initializeProjectBooking(project?.scheduledFor || options.scheduledFor);
   byId('form-error').hidden = true;
   renderTypeFields();
   editor.showModal();
   if (focusField) byId('file-fields').querySelector('[data-field="' + focusField + '"]').focus();
+  if (options.focusSchedule) byId('project-schedule').scrollIntoView({ block: 'nearest' });
 }
 
 function updateProjectAccountLabel() {
@@ -396,6 +403,7 @@ function showView(view) {
   if (view === 'report') renderReport();
   if (view === 'queue') renderQueue();
   if (view === 'channels') renderChannels();
+  if (view === 'calendar') renderCalendar();
   window.scrollTo(0, 0);
 }
 
@@ -518,7 +526,7 @@ function renderQueue() {
   const channelId = setChannelFilter('queue-channel');
   const queue = state.projects.filter(project =>
     project.status === 'queued' && (channelId === '*' || project.channelId === channelId),
-  );
+  ).sort((a, b) => (a.scheduledFor || 'z').localeCompare(b.scheduledFor || 'z'));
   const filter = byId('queue-account');
   const account = filter.selectedIndex < 0 ? '*' : filter.value;
   const accounts = [...new Set(queue.map(effectiveAccount))].sort((a, b) => a.localeCompare(b, 'vi'));
@@ -590,6 +598,7 @@ async function saveProject(event) {
   errorLabel.hidden = true;
   try {
     const editing = Boolean(draft.id);
+    const scheduledFor = postingSlotFrom('project-book-day', 'project-book-time');
     state = await api.saveProject({
       ...draft,
       title: byId('project-title').value,
@@ -601,10 +610,12 @@ async function saveProject(event) {
       productReference: byId('project-product-reference').value,
       account: byId('project-account').value,
       channelId: byId('project-channel').value,
+      scheduledFor,
       postUrl: byId('project-post-url').value,
       completedOn: byId('completed-on').value,
       publishedOn: byId('published-on').value,
     });
+    if (activeView === 'calendar' && scheduledFor) calendarDay = scheduledFor.slice(0, 10);
     editor.close();
     render();
     showMessage(editing ? 'Đã lưu thay đổi.' : 'Đã thêm dự án.');
@@ -637,6 +648,7 @@ function updatePostingDates() {
     byId('published-on').value = localDate();
   }
   renderDateFields();
+  updateProjectBooking();
 }
 byId('project-status').addEventListener('change', updatePostingDates);
 byId('type-filter').addEventListener('change', render);
@@ -646,7 +658,10 @@ for (const [view, entry] of Object.entries(views)) {
 byId('queue-account').addEventListener('change', renderQueue);
 byId('queue-channel').addEventListener('change', renderQueue);
 byId('channel-filter').addEventListener('change', render);
-byId('project-channel').addEventListener('change', updateProjectAccountLabel);
+byId('project-channel').addEventListener('change', () => {
+  updateProjectAccountLabel();
+  updateProjectBooking();
+});
 byId('new-channel').addEventListener('click', () => openChannelEditor());
 byId('channel-close').addEventListener('click', () => channelEditor.close());
 byId('channel-cancel').addEventListener('click', () => channelEditor.close());
@@ -670,6 +685,7 @@ byId('open-folder').addEventListener('click', event => attempt(() => api.openFol
 byId('close-editor').addEventListener('click', () => editor.close());
 byId('cancel-editor').addEventListener('click', () => editor.close());
 byId('project-form').addEventListener('submit', saveProject);
+initializePostingCalendar();
 
 attempt(async () => {
   state = await api.load();

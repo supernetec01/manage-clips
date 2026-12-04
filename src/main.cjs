@@ -1,9 +1,10 @@
-const { app, BrowserWindow, dialog, ipcMain, shell } = require('electron');
+const { app, BrowserWindow, Notification, dialog, ipcMain, shell } = require('electron');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const { randomUUID } = require('node:crypto');
 
 const { fileFields: fields, contentTypes, typeOf, localDate } = require('./catalog.js');
+const { postingNow, isPostingSlot, validatePostingSchedule, postingCapacity, keepsPostingDay, shouldRemind } = require('./posting-schedule.js');
 
 const statuses = ['working', 'queued', 'published'];
 const defaultChannels = ['KOC A', 'KOC B', 'Store A', 'Store B'];
@@ -75,6 +76,58 @@ function findChannel(id) {
   return state.channels.find(channel => channel.id === id);
 }
 
+function verifyScheduledFor(scheduledFor, channel, status, previous) {
+  if (!scheduledFor) return '';
+  if (scheduledFor === previous?.scheduledFor && channel?.id === previous.channelId) return scheduledFor;
+  if (!channel || channel.archived || !isPostingSlot(channel.schedule, scheduledFor)) {
+    throw new Error('Hãy chọn một khung giờ trong lịch của kênh đang hoạt động.');
+  }
+  if (status === 'published') throw new Error('Video đã đăng không thể gán vào khung mới.');
+  if (scheduledFor <= postingNow()) throw new Error('Khung giờ này đã qua. Hãy chọn giờ khác.');
+  if (state.projects.some(project =>
+    project.id !== previous?.id && project.channelId === channel.id && project.scheduledFor === scheduledFor,
+  )) {
+    throw new Error('Khung giờ này đã có video. Hãy chọn giờ khác.');
+  }
+  const day = scheduledFor.slice(0, 10);
+  if (!keepsPostingDay(previous, channel.id, day) && !postingCapacity(channel.schedule, state.projects, channel.id, day)) {
+    throw new Error('Kênh đã đủ số video dự kiến trong ngày này. Hãy chọn ngày khác.');
+  }
+  return scheduledFor;
+}
+
+function startPostingReminders() {
+  if (!Notification.isSupported()) return;
+  const reminded = new Set();
+  const check = () => {
+    const now = Date.now();
+    const upcoming = new Set();
+    for (const project of state.projects) {
+      const channel = findChannel(project.channelId);
+      if (!channel?.schedule || channel.archived || project.status === 'published'
+        || !shouldRemind(project.scheduledFor, channel.schedule.reminder, now)) continue;
+      const key = project.id + '/' + project.scheduledFor;
+      upcoming.add(key);
+      if (reminded.has(key)) continue;
+      const notice = new Notification({
+        title: 'Lịch đăng · ' + channel.name,
+        body: project.scheduledFor.slice(11) + ' · ' + project.title
+          + (project.status === 'working' ? ' (Chưa xong)' : ''),
+      });
+      notice.on('click', () => {
+        const window = BrowserWindow.getAllWindows()[0];
+        if (window?.isMinimized()) window.restore();
+        window?.focus();
+      });
+      notice.show();
+      reminded.add(key);
+    }
+    for (const key of reminded) if (!upcoming.has(key)) reminded.delete(key);
+  };
+  check();
+  setInterval(check, 15_000).unref();
+}
+
 async function persist(next) {
   const temporary = dataPath + '.' + randomUUID() + '.tmp';
   try {
@@ -133,7 +186,7 @@ async function start() {
     if (account && others.some(channel => channel.account === account)) {
       throw new Error('Tài khoản TikTok này đã được gán cho một kênh.');
     }
-    const channel = { id: previous?.id ?? randomUUID(), name, account, archived: previous?.archived ?? false };
+    const channel = { ...previous, id: previous?.id ?? randomUUID(), name, account, archived: previous?.archived ?? false };
     if (input.matchAccount && (!account || channel.archived)) {
       throw new Error('Cần có tài khoản TikTok và kênh đang hoạt động để gán dự án cũ.');
     }
@@ -146,6 +199,14 @@ async function start() {
         : project)
       : state.projects;
     await persist({ ...state, channels, projects });
+    return state;
+  });
+  handle('channel:schedule', async (_event, id, input) => {
+    const channel = findChannel(id);
+    if (!channel || channel.archived) throw new Error('Hãy chọn một kênh đang hoạt động.');
+    const schedule = validatePostingSchedule(input);
+    const channels = state.channels.map(item => item.id === id ? { ...item, schedule } : item);
+    await persist({ ...state, channels });
     return state;
   });
   handle('channel:archive', async (_event, id, archived) => {
@@ -230,6 +291,17 @@ async function start() {
     if (project?.status !== 'published' || !project.postUrl) return;
     await shell.openExternal(tiktokPostUrl(project.postUrl));
   });
+  handle('project:schedule', async (_event, id, channelId, slot) => {
+    const project = state.projects.find(item => item.id === id);
+    if (!project || project.channelId !== channelId) throw new Error('Hãy chọn một dự án của kênh này.');
+    if (!slot || project.status === 'published') throw new Error('Hãy chọn khung giờ cho một dự án chưa đăng.');
+    const scheduledFor = verifyScheduledFor(slot, findChannel(channelId), project.status, project);
+    const projects = state.projects.map(item => item.id === id
+      ? { ...item, scheduledFor, updatedAt: new Date().toISOString() }
+      : item);
+    await persist({ ...state, projects });
+    return state;
+  });
   handle('project:save', async (_event, input) => {
     const title = String(input.title ?? '').trim();
     if (!title || title.length > 120) throw new Error('Tên dự án cần từ 1 đến 120 ký tự.');
@@ -243,6 +315,7 @@ async function start() {
     if (channelId && (!channel || (channel.archived && channelId !== previous?.channelId))) {
       throw new Error('Hãy chọn một kênh đang hoạt động.');
     }
+    const scheduledFor = verifyScheduledFor(input.scheduledFor ?? previous?.scheduledFor, channel, input.status, previous);
     const link = String(input.postUrl ?? '').trim();
     const postUrl = input.status === 'published' && link ? tiktokPostUrl(link) : '';
     if (input.status === 'published' && !postUrl && (previous?.status !== 'published' || previous.postUrl)) {
@@ -286,6 +359,7 @@ async function start() {
       type: input.type,
       account,
       channelId,
+      scheduledFor,
       completedOn,
       publishedOn,
       postUrl,
@@ -326,6 +400,7 @@ async function start() {
   }
 
   createWindow();
+  startPostingReminders();
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
@@ -333,6 +408,7 @@ async function start() {
 
 // Preserve the existing profile and projects after renaming the app.
 app.setPath('userData', path.join(app.getPath('appData'), 'Clipdesk'));
+if (process.platform === 'win32') app.setAppUserModelId('com.supernetec01.cachvumanage');
 
 if (!app.requestSingleInstanceLock()) {
   app.quit();

@@ -6,7 +6,7 @@
 
 ### Cài trên Windows
 
-Mở `Cach-Vu-Manage-Setup-0.4.0-x64.exe` trên Windows 64-bit (x64) và làm theo hướng dẫn. Sau khi cài, mở **Cách Vũ Manage** từ menu Start. Bộ cài đã kèm môi trường chạy, nên máy không cần Node.js. Nếu đã dùng bản chạy từ mã nguồn trên cùng tài khoản Windows, ứng dụng đọc các dự án đã lưu ở vị trí cũ.
+Mở `Cach-Vu-Manage-Setup-0.5.0-x64.exe` trên Windows 64-bit (x64) và làm theo hướng dẫn. Sau khi cài, mở **Cách Vũ Manage** từ menu Start. Bộ cài đã kèm môi trường chạy, nên máy không cần Node.js. Nếu đã dùng bản chạy từ mã nguồn trên cùng tài khoản Windows, ứng dụng đọc các dự án đã lưu ở vị trí cũ.
 
 ### Chạy từ mã nguồn
 
@@ -40,6 +40,13 @@ Mở **Kênh** để thêm và sửa các kênh. Bản mới có sẵn **KOC A**
 Dự án cũ xuất hiện trong **Chưa gán kênh**. Bạn có thể chọn kênh trong từng dự án hoặc bật **Gán các dự án chưa có kênh nếu tài khoản TikTok trùng khớp** khi lưu kênh. Tùy chọn này dùng tài khoản trùng chính xác và giữ nguyên các dự án đã gán.
 
 Đổi tên kênh sẽ cập nhật tên trong dự án và báo cáo. Khi **Lưu trữ**, kênh còn nguyên lịch sử và bạn vẫn có thể sửa dự án đã gán. Dự án mới chỉ chọn được kênh đang hoạt động. Để xóa kênh, chuyển hoặc bỏ gán các dự án trước, rồi xác nhận xóa ở màn hình **Kênh**.
+
+## Lịch đăng
+
+1. Vào **Lịch đăng**, chọn kênh và bấm **Cài khung giờ**. Chọn số video mỗi ngày, khoảng giờ và các ngày đăng. Ví dụ, **3 video** trong khoảng **09:00–19:00** cho các khung **09:00**, **14:00**, **19:00**. Bạn có thể chỉnh riêng từng giờ.
+2. Bấm **Gán video** trên lịch để chọn dự án của kênh, hoặc mở dự án và dùng **Gợi ý khung trống**. Để dời giờ hoặc bỏ lịch, sửa ngày giờ trong dự án. Khi lưu, các màn hình dùng cùng dữ liệu và tự cập nhật.
+3. Mỗi khung của một kênh chứa một video. Khi đổi cài đặt, giờ đã gán được giữ và vẫn tính vào mục tiêu ngày. Nếu ngày đã đủ số video, chọn ngày khác. Kênh đang lưu trữ giữ lịch cũ để đối chiếu.
+4. Lịch hiển thị theo **giờ Việt Nam (UTC+7)**. Thông báo nhắc dùng cài đặt của từng kênh khi ứng dụng đang mở và hệ điều hành cho phép. Video chưa đăng qua giờ sẽ được đánh dấu **Quá giờ đăng**. Sau khi đăng trên TikTok, xác nhận và lưu link như trước. Báo cáo tuần dùng ngày đăng thực tế.
 
 ## Hàng chờ đăng TikTok
 

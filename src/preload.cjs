@@ -11,5 +11,7 @@ contextBridge.exposeInMainWorld('cachVuManage', {
   saveChannel: channel => ipcRenderer.invoke('channel:save', channel),
   archiveChannel: (id, archived) => ipcRenderer.invoke('channel:archive', id, archived),
   deleteChannel: id => ipcRenderer.invoke('channel:delete', id),
+  saveSchedule: (id, schedule) => ipcRenderer.invoke('channel:schedule', id, schedule),
+  scheduleProject: (id, channelId, slot) => ipcRenderer.invoke('project:schedule', id, channelId, slot),
   saveProject: project => ipcRenderer.invoke('project:save', project),
 });

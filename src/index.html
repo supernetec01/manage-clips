@@ -7,6 +7,8 @@
   <title>Cách Vũ Manage · Quản lý dự án video</title>
   <link rel="stylesheet" href="styles.css">
   <script defer src="catalog.js"></script>
+  <script defer src="posting-schedule.js"></script>
+  <script defer src="calendar-renderer.js"></script>
   <script defer src="renderer.js"></script>
 </head>
 <body>
@@ -17,6 +19,7 @@
       <button id="all-projects" class="nav-button active" aria-current="page" type="button"><span data-icon="layout"></span> Dự án</button>
       <button id="manage-channels" class="nav-button" type="button"><span data-icon="layers"></span> Kênh</button>
       <button id="posting-queue" class="nav-button" type="button"><span data-icon="upload"></span> Hàng chờ đăng</button>
+      <button id="posting-calendar" class="nav-button" type="button"><span data-icon="calendar"></span> Lịch đăng</button>
       <button id="weekly-report" class="nav-button" type="button"><span data-icon="calendar"></span> Báo cáo tuần</button>
       <button id="manage-folder" class="nav-button" type="button"><span data-icon="folder"></span> Thư mục mặc định</button>
     </nav>
@@ -107,6 +110,34 @@
         </div>
       </section>
     </div>
+    <div class="content" id="calendar-view" hidden>
+      <header class="page-heading">
+        <div><h1>Lịch đăng video</h1><p>Gán dự án vào khung giờ của từng kênh và theo dõi video đến hạn.</p></div>
+        <div class="toolbar-controls">
+          <button id="calendar-settings" class="button secondary" type="button">Cài khung giờ</button>
+          <button id="new-booking" class="button primary" type="button"><span data-icon="plus"></span> Lên lịch video</button>
+        </div>
+      </header>
+      <div class="stats calendar-stats">
+        <div class="stat"><span class="stat-icon" data-icon="clock"></span><span class="stat-summary"><span class="stat-label">Mục tiêu mỗi ngày đăng</span><strong id="calendar-goal">—</strong></span></div>
+        <div class="stat queued"><span class="stat-icon" data-icon="film"></span><span class="stat-summary"><span class="stat-label">Video đã gán trong tuần</span><strong id="calendar-booked">0</strong></span></div>
+        <div class="stat published"><span class="stat-icon" data-icon="plus"></span><span class="stat-summary"><span class="stat-label">Có thể gán thêm trong tuần</span><strong id="calendar-free">0</strong></span></div>
+      </div>
+      <section class="project-panel" aria-label="Lịch theo tuần">
+        <div class="toolbar calendar-toolbar">
+          <div class="toolbar-controls"><label for="calendar-channel">Kênh</label><select id="calendar-channel"></select></div>
+          <div class="toolbar-controls">
+            <button id="previous-calendar-week" class="button secondary compact" type="button" aria-label="Tuần trước">‹</button>
+            <strong id="calendar-week"></strong>
+            <button id="next-calendar-week" class="button secondary compact" type="button" aria-label="Tuần sau">›</button>
+            <button id="this-calendar-week" class="button secondary compact" type="button">Tuần này</button>
+          </div>
+        </div>
+        <div class="table-scroll"><div id="calendar-days" class="calendar-days"></div></div>
+        <div id="calendar-empty" class="empty" hidden><span class="empty-icon" data-icon="calendar"></span><h3 id="calendar-empty-title"></h3><p id="calendar-empty-detail"></p></div>
+        <div class="panel-foot"><span>Khung trống có nút Gán video</span><span>Giờ Việt Nam (UTC+7)</span></div>
+      </section>
+    </div>
     <div class="content" id="report-view" hidden>
       <header class="page-heading">
         <div><h1>Báo cáo tuần</h1><p id="week-range"></p></div>
@@ -159,6 +190,14 @@
           <label id="published-field" hidden>Ngày đăng tải<input id="published-on" type="date"></label>
           <label id="post-link-field" class="full-field" hidden>Link bài TikTok<input id="project-post-url" type="url" placeholder="https://www.tiktok.com/@tai-khoan/video/…"></label>
         </div>
+        <section id="project-schedule" class="form-section" aria-labelledby="project-schedule-title">
+          <div class="project-schedule-heading"><h3 id="project-schedule-title">Lịch đăng dự kiến</h3><div class="toolbar-controls"><button id="clear-project-slot" type="button" class="button secondary compact" hidden>Bỏ lịch</button><button id="suggest-project-slot" type="button" class="button secondary compact">Gợi ý khung trống</button></div></div>
+          <p id="project-schedule-hint"></p>
+          <div class="schedule-fields">
+            <label>Ngày đăng dự kiến<input type="date" id="project-book-day"></label>
+            <label>Khung giờ đăng<select id="project-book-time"></select></label>
+          </div>
+        </section>
         <div class="form-section"><h3>Tệp dự án</h3><p>Mỗi tệp có thể nằm ở một thư mục khác nhau.</p><div id="file-fields"></div></div>
         <label id="content-field" hidden>Kịch bản nội bộ<textarea id="project-content" rows="3" placeholder="Nhập nội dung hoặc kịch bản video…"></textarea></label>
         <label>Caption đăng tải<textarea id="project-caption" rows="3" placeholder="Nhập lời mô tả sẽ dán vào TikTok…"></textarea></label>
@@ -173,6 +212,42 @@
       </div>
       <p id="form-error" class="form-error" role="alert" hidden></p>
       <div class="dialog-actions"><button id="cancel-editor" class="button secondary" type="button">Hủy</button><button id="save-project" class="button primary" type="submit">Lưu dự án</button></div>
+    </form>
+  </dialog>
+  <dialog id="schedule-editor" aria-labelledby="schedule-title">
+    <form id="schedule-form">
+      <div class="dialog-heading"><h2 id="schedule-title">Cài khung giờ</h2><button id="schedule-close" class="icon-button" type="button" aria-label="Đóng" data-icon="x"></button></div>
+      <div class="dialog-body">
+        <div class="schedule-fields three">
+          <label>Video mỗi ngày<input id="schedule-count" type="number" min="1" step="1" required></label>
+          <label>Giờ bắt đầu<input id="schedule-start" type="time" required></label>
+          <label>Giờ kết thúc<input id="schedule-end" type="time" required></label>
+        </div>
+        <fieldset class="posting-fieldset"><legend>Ngày đăng trong tuần</legend><div id="schedule-weekdays" class="weekdays"></div></fieldset>
+        <div class="schedule-preview"><div><strong>Khung giờ đề xuất</strong><p id="schedule-preview-hint"></p></div><div id="schedule-preview-times" class="time-list"></div></div>
+        <label class="checkbox-line"><input id="schedule-custom" type="checkbox"> Chỉnh từng khung giờ</label>
+        <div id="schedule-times" class="schedule-fields three" hidden></div>
+        <label>Nhắc trước<select id="schedule-reminder"><option value="-1">Tắt nhắc</option><option value="0">Khi đến giờ</option><option value="5">5 phút</option><option value="15">15 phút</option><option value="30">30 phút</option><option value="60">1 giờ</option></select></label>
+        <p class="schedule-note">Đổi cài đặt sẽ cập nhật các khung trống. Video đã gán giữ ngày và giờ cũ.</p>
+      </div>
+      <p id="schedule-error" class="form-error" role="alert" hidden></p>
+      <div class="dialog-actions"><button id="schedule-cancel" class="button secondary" type="button">Hủy</button><button id="schedule-save" class="button primary" type="submit">Lưu khung giờ</button></div>
+    </form>
+  </dialog>
+  <dialog id="booking-editor" aria-labelledby="booking-title">
+    <form id="booking-form">
+      <div class="dialog-heading"><h2 id="booking-title">Chọn khung giờ đăng</h2><button id="booking-close" class="icon-button" type="button" aria-label="Đóng" data-icon="x"></button></div>
+      <div class="dialog-body">
+        <label>Dự án<select id="booking-project"></select></label>
+        <div class="schedule-fields">
+          <label>Kênh đăng<input id="booking-channel" readonly></label>
+          <label>Ngày đăng dự kiến<input id="booking-day" type="date" required></label>
+        </div>
+        <label>Khung giờ<select id="booking-time" required></select></label>
+        <p id="booking-hint" class="schedule-note"></p>
+      </div>
+      <p id="booking-error" class="form-error" role="alert" hidden></p>
+      <div class="dialog-actions"><button id="booking-new-project" class="button secondary" type="button">Tạo dự án mới</button><button id="booking-cancel" class="button secondary" type="button">Hủy</button><button id="booking-save" class="button primary" type="submit">Gán vào lịch</button></div>
     </form>
   </dialog>
   <dialog id="channel-editor" aria-labelledby="channel-title">
