@@ -6,7 +6,7 @@
 
 ### Cài trên Windows
 
-Mở `Cach-Vu-Manage-Setup-0.3.0-x64.exe` trên Windows 64-bit (x64) và làm theo hướng dẫn. Sau khi cài, mở **Cách Vũ Manage** từ menu Start. Bộ cài đã kèm môi trường chạy, nên máy không cần Node.js. Nếu đã dùng bản chạy từ mã nguồn trên cùng tài khoản Windows, ứng dụng đọc các dự án đã lưu ở vị trí cũ.
+Mở `Cach-Vu-Manage-Setup-0.4.0-x64.exe` trên Windows 64-bit (x64) và làm theo hướng dẫn. Sau khi cài, mở **Cách Vũ Manage** từ menu Start. Bộ cài đã kèm môi trường chạy, nên máy không cần Node.js. Nếu đã dùng bản chạy từ mã nguồn trên cùng tài khoản Windows, ứng dụng đọc các dự án đã lưu ở vị trí cũ.
 
 ### Chạy từ mã nguồn
 
@@ -33,6 +33,14 @@ Bản này chạy từ mã nguồn với Electron. Trên Linux cần có phiên 
 
 Ứng dụng lưu thông tin dự án và đường dẫn đầy đủ của từng tệp. Tệp gốc vẫn ở vị trí bạn chọn. Dữ liệu dự án nằm trong `projects.json` ở thư mục dữ liệu `Clipdesk`. Bản cập nhật đọc các liên kết tương đối trước đây theo thư mục cũ và lưu chúng thành đường dẫn đầy đủ trong lần ghi tiếp theo. Khi sao lưu, giữ cả `projects.json` và các tệp đã gắn.
 
+## Quản lý kênh
+
+Mở **Kênh** để thêm và sửa các kênh. Bản mới có sẵn **KOC A**, **KOC B**, **Store A** và **Store B**. Bạn có thể gắn một tài khoản TikTok cho mỗi kênh. Trong dự án, chọn **Kênh đăng** và **Loại nội dung**. Bảng dự án và hàng chờ đều lọc được theo kênh. Hàng chờ ưu tiên tài khoản của kênh khi đã thiết lập.
+
+Dự án cũ xuất hiện trong **Chưa gán kênh**. Bạn có thể chọn kênh trong từng dự án hoặc bật **Gán các dự án chưa có kênh nếu tài khoản TikTok trùng khớp** khi lưu kênh. Tùy chọn này dùng tài khoản trùng chính xác và giữ nguyên các dự án đã gán.
+
+Đổi tên kênh sẽ cập nhật tên trong dự án và báo cáo. Khi **Lưu trữ**, kênh còn nguyên lịch sử và bạn vẫn có thể sửa dự án đã gán. Dự án mới chỉ chọn được kênh đang hoạt động. Để xóa kênh, chuyển hoặc bỏ gán các dự án trước, rồi xác nhận xóa ở màn hình **Kênh**.
+
 ## Hàng chờ đăng TikTok
 
 1. Lưu **Tài khoản TikTok dự kiến**, video hoàn thiện và **Caption đăng tải** trong dự án. Với TikTok Store, giữ nội dung dựng video trong **Kịch bản nội bộ**.
@@ -44,7 +52,7 @@ Dự án cũ đã đánh dấu đăng vẫn có thể chỉnh sửa nếu chưa 
 
 ## Báo cáo tuần
 
-Mở **Báo cáo tuần** rồi chọn một ngày trong tuần muốn xem. Bảng tính từ thứ Hai đến Chủ nhật theo lịch trên máy. **Video hoàn thành** dựa trên ngày hoàn thành, còn **Video đã đăng** dựa trên ngày đăng. Một dự án có thể xuất hiện ở hai tuần khác nhau nếu hai ngày rơi vào hai tuần khác nhau. Dự án cũ thiếu ngày chỉ được tính khi đã bổ sung ngày tương ứng. Khi sửa trạng thái về **Chưa xong**, ngày hoàn thành và đăng được xóa khỏi báo cáo. Khi sửa từ **Đã đăng tải** về **Chờ đăng tải**, chỉ ngày đăng bị xóa.
+Mở **Báo cáo tuần** rồi chọn một ngày trong tuần muốn xem. Bảng tính từ thứ Hai đến Chủ nhật theo lịch trên máy, có số tổng, chi tiết theo loại nội dung và chi tiết theo kênh. **Video hoàn thành** dựa trên ngày hoàn thành, còn **Video đã đăng** dựa trên ngày đăng. Một dự án có thể xuất hiện ở hai tuần khác nhau nếu hai ngày rơi vào hai tuần khác nhau. Dự án cũ thiếu ngày chỉ được tính khi đã bổ sung ngày tương ứng. Khi sửa trạng thái về **Chưa xong**, ngày hoàn thành và đăng được xóa khỏi báo cáo. Khi sửa từ **Đã đăng tải** về **Chờ đăng tải**, chỉ ngày đăng bị xóa.
 
 ## Lỗi chọn tệp và cách xử lý
 

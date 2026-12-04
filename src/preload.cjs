@@ -8,5 +8,8 @@ contextBridge.exposeInMainWorld('cachVuManage', {
   revealFile: (id, key, filename) => ipcRenderer.invoke('file:reveal', id, key, filename),
   openStudio: id => ipcRenderer.invoke('project:open-studio', id),
   openPost: id => ipcRenderer.invoke('project:open-post', id),
+  saveChannel: channel => ipcRenderer.invoke('channel:save', channel),
+  archiveChannel: (id, archived) => ipcRenderer.invoke('channel:archive', id, archived),
+  deleteChannel: id => ipcRenderer.invoke('channel:delete', id),
   saveProject: project => ipcRenderer.invoke('project:save', project),
 });

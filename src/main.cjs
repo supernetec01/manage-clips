@@ -6,6 +6,7 @@ const { randomUUID } = require('node:crypto');
 const { fileFields: fields, contentTypes, typeOf, localDate } = require('./catalog.js');
 
 const statuses = ['working', 'queued', 'published'];
+const defaultChannels = ['KOC A', 'KOC B', 'Store A', 'Store B'];
 let state;
 let queue = Promise.resolve();
 let dataPath;
@@ -62,6 +63,18 @@ function tiktokPostUrl(value) {
   throw new Error('Hãy dán link video TikTok hoặc link chia sẻ do TikTok cung cấp.');
 }
 
+function normalizeAccount(value) {
+  const account = String(value ?? '').trim().replace(/^@/, '').toLowerCase();
+  if (account && !/^[a-z0-9._]{1,24}$/.test(account)) {
+    throw new Error('Nhập tên tài khoản TikTok, tối đa 24 ký tự, gồm chữ, số, dấu chấm hoặc gạch dưới.');
+  }
+  return account;
+}
+
+function findChannel(id) {
+  return state.channels.find(channel => channel.id === id);
+}
+
 async function persist(next) {
   const temporary = dataPath + '.' + randomUUID() + '.tmp';
   try {
@@ -86,9 +99,13 @@ async function start() {
     if (error.code !== 'ENOENT') throw error;
     state = { folder: '', projects: [] };
   }
+  state.channels ??= defaultChannels.map(name => ({
+    id: name.toLowerCase().replace(' ', '-'), name, account: '', archived: false,
+  }));
   // Normalize single source and relative links from older profiles.
   for (const project of state.projects) {
     project.type = typeOf(project);
+    project.channelId ??= '';
     for (const [key, field] of Object.entries(fields)) {
       const value = project.files[key];
       const absolute = filename => state.folder && !path.isAbsolute(filename)
@@ -103,6 +120,58 @@ async function start() {
   }
 
   handle('state:load', () => state);
+  handle('channel:save', async (_event, input) => {
+    const name = String(input.name ?? '').trim().normalize('NFC');
+    if (!name || name.length > 60) throw new Error('Tên kênh cần từ 1 đến 60 ký tự.');
+    const account = normalizeAccount(input.account);
+    const previous = findChannel(input.id);
+    if (input.id && !previous) throw new Error('Không tìm thấy kênh.');
+    const others = state.channels.filter(channel => channel.id !== input.id);
+    if (others.some(channel => channel.name.toLocaleLowerCase('vi') === name.toLocaleLowerCase('vi'))) {
+      throw new Error('Tên kênh này đã được sử dụng.');
+    }
+    if (account && others.some(channel => channel.account === account)) {
+      throw new Error('Tài khoản TikTok này đã được gán cho một kênh.');
+    }
+    const channel = { id: previous?.id ?? randomUUID(), name, account, archived: previous?.archived ?? false };
+    if (input.matchAccount && (!account || channel.archived)) {
+      throw new Error('Cần có tài khoản TikTok và kênh đang hoạt động để gán dự án cũ.');
+    }
+    const channels = previous
+      ? state.channels.map(item => item.id === channel.id ? channel : item)
+      : [...state.channels, channel];
+    const projects = input.matchAccount
+      ? state.projects.map(project => !project.channelId && project.account === account
+        ? { ...project, channelId: channel.id }
+        : project)
+      : state.projects;
+    await persist({ ...state, channels, projects });
+    return state;
+  });
+  handle('channel:archive', async (_event, id, archived) => {
+    if (!findChannel(id)) throw new Error('Không tìm thấy kênh.');
+    const channels = state.channels.map(channel => channel.id === id ? { ...channel, archived: Boolean(archived) } : channel);
+    await persist({ ...state, channels });
+    return state;
+  });
+  handle('channel:delete', async (event, id) => {
+    const channel = findChannel(id);
+    if (!channel) throw new Error('Không tìm thấy kênh.');
+    if (state.projects.some(project => project.channelId === id)) {
+      throw new Error('Kênh có dự án. Hãy lưu trữ kênh hoặc chuyển các dự án trước khi xóa.');
+    }
+    const answer = await dialog.showMessageBox(windowOf(event), {
+      type: 'warning',
+      message: 'Xóa kênh ' + channel.name + '?',
+      buttons: ['Hủy', 'Xóa kênh'],
+      defaultId: 0,
+      cancelId: 0,
+    });
+    if (answer.response === 1) {
+      await persist({ ...state, channels: state.channels.filter(item => item.id !== id) });
+    }
+    return state;
+  });
   handle('folder:choose', async (event) => {
     const result = await dialog.showOpenDialog(windowOf(event), {
       title: 'Chọn thư mục mở mặc định',
@@ -168,9 +237,11 @@ async function start() {
     const previous = state.projects.find(project => project.id === input.id);
     if (input.id && !previous) throw new Error('Không tìm thấy dự án.');
     if (!Object.hasOwn(contentTypes, input.type)) throw new Error('Loại nội dung không hợp lệ.');
-    const account = String(input.account ?? '').trim().replace(/^@/, '').toLowerCase();
-    if (account && !/^[a-z0-9._]{1,24}$/.test(account)) {
-      throw new Error('Nhập tên tài khoản TikTok, tối đa 24 ký tự, gồm chữ, số, dấu chấm hoặc gạch dưới.');
+    const account = normalizeAccount(input.account);
+    const channelId = input.channelId ?? previous?.channelId ?? '';
+    const channel = findChannel(channelId);
+    if (channelId && (!channel || (channel.archived && channelId !== previous?.channelId))) {
+      throw new Error('Hãy chọn một kênh đang hoạt động.');
     }
     const link = String(input.postUrl ?? '').trim();
     const postUrl = input.status === 'published' && link ? tiktokPostUrl(link) : '';
@@ -214,6 +285,7 @@ async function start() {
       status: input.status,
       type: input.type,
       account,
+      channelId,
       completedOn,
       publishedOn,
       postUrl,

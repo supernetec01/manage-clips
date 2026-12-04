@@ -29,11 +29,14 @@ const statuses = {
 };
 const dateFormat = new Intl.DateTimeFormat('vi-VN', { dateStyle: 'short' });
 const editor = byId('editor');
-let state = { folder: '', projects: [] };
+const channelEditor = byId('channel-editor');
+let editingChannel;
+let state = { folder: '', projects: [], channels: [] };
 let filter = 'all';
 let draft;
 let activeView = 'projects';
 const views = {
+  channels: { panel: 'channels-view', button: 'manage-channels', label: 'Kênh' },
   projects: { panel: 'project-view', button: 'all-projects', label: 'Dự án' },
   queue: { panel: 'queue-view', button: 'posting-queue', label: 'Hàng chờ đăng' },
   report: { panel: 'report-view', button: 'weekly-report', label: 'Báo cáo tuần' },
@@ -98,6 +101,27 @@ function applyFilter(key) {
   render();
 }
 
+function channelFor(id) {
+  return state.channels.find(channel => channel.id === id);
+}
+
+function channelLabel(channel) {
+  return channel ? channel.name + (channel.archived ? ' (đã lưu trữ)' : '') : 'Chưa gán kênh';
+}
+
+function setChannelFilter(id) {
+  const select = byId(id);
+  const selected = select.selectedIndex < 0 ? '*' : select.value;
+  select.replaceChildren(new Option('Tất cả kênh', '*'), new Option('Chưa gán kênh', ''),
+    ...state.channels.map(channel => new Option(channelLabel(channel), channel.id)));
+  select.value = selected === '*' || !selected || channelFor(selected) ? selected : '*';
+  return select.value;
+}
+
+function effectiveAccount(project) {
+  return channelFor(project.channelId)?.account || project.account || '';
+}
+
 function render() {
   const stats = byId('stats');
   const filters = byId('filters');
@@ -106,7 +130,11 @@ function render() {
   stats.replaceChildren();
   filters.replaceChildren();
   const typeFilter = byId('type-filter').value;
-  const projects = state.projects.filter(project => typeFilter === 'all' || project.type === typeFilter);
+  const channelFilter = setChannelFilter('channel-filter');
+  const projects = state.projects.filter(project =>
+    (typeFilter === 'all' || project.type === typeFilter)
+    && (channelFilter === '*' || project.channelId === channelFilter),
+  );
   for (const [key, status] of Object.entries(statuses)) {
     const count = key === 'all' ? projects.length : projects.filter(p => p.status === key).length;
     const card = button('', 'stat ' + key, () => applyFilter(key));
@@ -138,7 +166,7 @@ function render() {
   const matches = projects.filter(project =>
     (filter === 'all' || project.status === filter)
     && [project.title, project.caption, project.content, project.account, project.product, project.productName,
-      project.productReference, project.postUrl, ...Object.values(project.files).flat()]
+      project.productReference, project.postUrl, channelFor(project.channelId)?.name, effectiveAccount(project), ...Object.values(project.files).flat()]
       .some(value => value?.toLocaleLowerCase('vi').includes(query)),
   );
   byId('projects').replaceChildren(...matches.map(projectRow));
@@ -146,7 +174,7 @@ function render() {
   byId('footer-count').textContent = matches.length + ' / ' + state.projects.length + ' dự án';
   const empty = byId('empty');
   empty.hidden = matches.length > 0;
-  const firstProject = !state.projects.length && !query && filter === 'all' && typeFilter === 'all';
+  const firstProject = !state.projects.length && !query && filter === 'all' && typeFilter === 'all' && channelFilter === '*';
   byId('empty-title').textContent = firstProject ? 'Chưa có dự án nào' : 'Không tìm thấy dự án';
   byId('empty-description').textContent = firstProject
     ? 'Thêm dự án đầu tiên để tập hợp tệp nguồn và theo dõi tiến độ.'
@@ -155,6 +183,7 @@ function render() {
   byId('empty-action').onclick = firstProject ? () => openEditor() : resetFilters;
   if (activeView === 'report') renderReport();
   if (activeView === 'queue') renderQueue();
+  if (activeView === 'channels') renderChannels();
 }
 
 function projectTitleCell(project) {
@@ -162,6 +191,9 @@ function projectTitleCell(project) {
   const projectButton = button(project.title, 'project-title', () => openEditor(project));
   projectButton.title = project.title;
   projectCell.append(projectButton, element('span', 'project-type ' + project.type, contentTypes[project.type].label));
+  const channel = element('span', 'project-channel', channelLabel(channelFor(project.channelId)));
+  channel.title = channel.textContent;
+  projectCell.append(channel);
   return projectCell;
 }
 
@@ -226,6 +258,7 @@ function projectRow(project) {
 function resetFilters() {
   byId('search').value = '';
   byId('type-filter').value = 'all';
+  byId('channel-filter').value = '*';
   applyFilter('all');
 }
 
@@ -243,6 +276,15 @@ function openEditor(project, focusField) {
   byId('project-title').value = draft.title ?? '';
   byId('project-status').value = draft.status;
   byId('project-type').value = draft.type;
+  const selectedChannel = byId('channel-filter').value;
+  const channel = channelFor(selectedChannel);
+  const channelId = project ? project.channelId : channel && !channel.archived ? channel.id : '';
+  const channelSelect = byId('project-channel');
+  channelSelect.replaceChildren(new Option('Chưa gán kênh', ''),
+    ...state.channels.filter(item => !item.archived || item.id === channelId)
+      .map(item => new Option(channelLabel(item), item.id)));
+  channelSelect.value = channelFor(channelId) ? channelId : '';
+  updateProjectAccountLabel();
   byId('project-caption').value = draft.caption ?? '';
   byId('project-account').value = draft.account ? '@' + draft.account : '';
   byId('project-post-url').value = draft.postUrl ?? '';
@@ -259,6 +301,13 @@ function openEditor(project, focusField) {
   renderTypeFields();
   editor.showModal();
   if (focusField) byId('file-fields').querySelector('[data-field="' + focusField + '"]').focus();
+}
+
+function updateProjectAccountLabel() {
+  const account = channelFor(byId('project-channel').value)?.account;
+  byId('project-account-label').textContent = account
+    ? 'Tài khoản dự phòng (kênh dùng @' + account + ')'
+    : 'Tài khoản TikTok dự kiến';
 }
 
 function renderTypeFields() {
@@ -346,7 +395,91 @@ function showView(view) {
   byId('view-label').textContent = views[view].label;
   if (view === 'report') renderReport();
   if (view === 'queue') renderQueue();
+  if (view === 'channels') renderChannels();
   window.scrollTo(0, 0);
+}
+
+function renderChannels() {
+  byId('channel-count').textContent = String(state.channels.length);
+  byId('channels-empty').hidden = state.channels.length > 0;
+  byId('channel-list').replaceChildren(...state.channels.map(channel => {
+    const row = element('tr');
+    const name = element('td');
+    const projects = state.projects.filter(project => project.channelId === channel.id).length;
+    name.append(button(channel.name, 'project-title', () => openChannelEditor(channel)));
+    const projectCell = element('td');
+    const viewProjects = button(String(projects) + ' dự án', 'file-link', () => {
+      byId('search').value = '';
+      byId('type-filter').value = 'all';
+      byId('channel-filter').value = channel.id;
+      showView('projects');
+      applyFilter('all');
+    });
+    projectCell.append(viewProjects);
+    const status = element('td');
+    status.append(element('span', 'badge ' + (channel.archived ? 'working' : 'published'),
+      channel.archived ? 'Đã lưu trữ' : 'Đang hoạt động'));
+    const actions = element('div', 'queue-actions');
+    actions.append(button('Sửa', 'button secondary compact', () => openChannelEditor(channel)));
+    const archive = button(channel.archived ? 'Khôi phục' : 'Lưu trữ', 'button secondary compact', () => attempt(async () => {
+      state = await api.archiveChannel(channel.id, !channel.archived);
+      render();
+    }, archive));
+    actions.append(archive);
+    if (!projects) {
+      const remove = button('Xóa', 'button secondary compact danger-button', () => attempt(async () => {
+        state = await api.deleteChannel(channel.id);
+        render();
+      }, remove));
+      actions.append(remove);
+    }
+    const actionCell = element('td');
+    actionCell.append(actions);
+    row.append(name, element('td', '', channel.account ? '@' + channel.account : 'Chưa chọn'),
+      projectCell, status, actionCell);
+    return row;
+  }));
+}
+
+function openChannelEditor(channel) {
+  editingChannel = channel;
+  byId('channel-title').textContent = channel ? 'Sửa kênh' : 'Thêm kênh';
+  byId('channel-name').value = channel?.name ?? '';
+  byId('channel-account').value = channel?.account ? '@' + channel.account : '';
+  byId('channel-match').checked = false;
+  byId('channel-error').hidden = true;
+  updateChannelMatch();
+  channelEditor.showModal();
+}
+
+function updateChannelMatch() {
+  byId('channel-match-label').hidden = Boolean(editingChannel?.archived);
+  byId('channel-match').disabled = Boolean(editingChannel?.archived) || !byId('channel-account').value.trim();
+}
+
+async function saveChannel(event) {
+  event.preventDefault();
+  const save = byId('channel-save');
+  const error = byId('channel-error');
+  save.disabled = true;
+  error.hidden = true;
+  try {
+    const match = byId('channel-match');
+    state = await api.saveChannel({
+      id: editingChannel?.id,
+      name: byId('channel-name').value,
+      account: byId('channel-account').value,
+      matchAccount: match.checked && !match.disabled,
+    });
+    channelEditor.close();
+    render();
+    showMessage('Đã lưu kênh.');
+  } catch (failure) {
+    error.textContent = errorMessage(failure);
+    error.hidden = false;
+  } finally {
+    save.disabled = false;
+  }
 }
 
 function confirmPosting(project) {
@@ -359,7 +492,8 @@ function confirmPosting(project) {
 
 function queueRow(project) {
   const row = element('tr');
-  const account = element('td', '', project.account ? '@' + project.account : 'Chưa chọn');
+  const handle = effectiveAccount(project);
+  const account = element('td', '', handle ? '@' + handle : 'Chưa chọn');
   const final = element('td');
   final.append(project.files.final
     ? fileLocationButton(project.id, 'final', project.files.final)
@@ -381,19 +515,24 @@ function queueRow(project) {
 }
 
 function renderQueue() {
-  const queue = state.projects.filter(project => project.status === 'queued');
+  const channelId = setChannelFilter('queue-channel');
+  const queue = state.projects.filter(project =>
+    project.status === 'queued' && (channelId === '*' || project.channelId === channelId),
+  );
   const filter = byId('queue-account');
   const account = filter.selectedIndex < 0 ? '*' : filter.value;
-  const accounts = [...new Set(queue.map(project => project.account || ''))].sort((a, b) => a.localeCompare(b, 'vi'));
+  const accounts = [...new Set(queue.map(effectiveAccount))].sort((a, b) => a.localeCompare(b, 'vi'));
   filter.replaceChildren(new Option('Tất cả tài khoản', '*'), ...accounts.map(value =>
     new Option(value ? '@' + value : 'Chưa chọn tài khoản', value),
   ));
   filter.value = accounts.includes(account) ? account : '*';
-  const matches = filter.value === '*' ? queue : queue.filter(project => (project.account || '') === filter.value);
+  const matches = filter.value === '*' ? queue : queue.filter(project => effectiveAccount(project) === filter.value);
   byId('queue-count').textContent = String(matches.length);
   byId('queue-projects').replaceChildren(...matches.map(queueRow));
   byId('queue-empty').hidden = matches.length > 0;
-  byId('queue-empty-detail').textContent = 'Chuyển dự án sang Chờ đăng tải để đưa vào hàng chờ.';
+  byId('queue-empty-detail').textContent = channelId === '*'
+    ? 'Chuyển dự án sang Chờ đăng tải để đưa vào hàng chờ.'
+    : 'Chọn một kênh khác hoặc chuyển dự án của kênh này sang Chờ đăng tải.';
 }
 
 function displayDay(value) {
@@ -418,6 +557,11 @@ function renderReport() {
   byId('report-summary').replaceChildren(...Object.entries(contentTypes).map(([key, type]) =>
     summaryRow(type.label, weekly.filter(project => project.type === key)),
   ));
+  byId('report-channels').replaceChildren(
+    ...state.channels.map(channel => summaryRow(channelLabel(channel),
+      weekly.filter(project => project.channelId === channel.id))),
+    summaryRow('Chưa gán kênh', weekly.filter(project => !project.channelId)),
+  );
   byId('weekly-completed').textContent = weekly.filter(project => inWeek(project.completedOn)).length;
   byId('weekly-published').textContent = weekly.filter(project => inWeek(project.publishedOn)).length;
 
@@ -431,7 +575,8 @@ function renderReport() {
     const row = element('tr');
     const title = element('td');
     title.append(button(project.title, 'project-title', () => openEditor(project)));
-    row.append(title, element('td', '', contentTypes[project.type].label),
+    row.append(title, element('td', '', channelLabel(channelFor(project.channelId))),
+      element('td', '', contentTypes[project.type].label),
       element('td', '', displayDay(project.completedOn)), element('td', '', displayDay(project.publishedOn)));
     return row;
   }));
@@ -455,6 +600,7 @@ async function saveProject(event) {
       productName: byId('project-product-name').value,
       productReference: byId('project-product-reference').value,
       account: byId('project-account').value,
+      channelId: byId('project-channel').value,
       postUrl: byId('project-post-url').value,
       completedOn: byId('completed-on').value,
       publishedOn: byId('published-on').value,
@@ -498,6 +644,14 @@ for (const [view, entry] of Object.entries(views)) {
   byId(entry.button).addEventListener('click', () => showView(view));
 }
 byId('queue-account').addEventListener('change', renderQueue);
+byId('queue-channel').addEventListener('change', renderQueue);
+byId('channel-filter').addEventListener('change', render);
+byId('project-channel').addEventListener('change', updateProjectAccountLabel);
+byId('new-channel').addEventListener('click', () => openChannelEditor());
+byId('channel-close').addEventListener('click', () => channelEditor.close());
+byId('channel-cancel').addEventListener('click', () => channelEditor.close());
+byId('channel-account').addEventListener('input', updateChannelMatch);
+byId('channel-form').addEventListener('submit', saveChannel);
 byId('report-date').value = localDate();
 byId('report-date').addEventListener('change', renderReport);
 byId('current-week').addEventListener('click', () => {

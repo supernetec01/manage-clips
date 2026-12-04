@@ -15,6 +15,7 @@
     <nav aria-label="Không gian làm việc">
       <p class="nav-label">KHÔNG GIAN LÀM VIỆC</p>
       <button id="all-projects" class="nav-button active" aria-current="page" type="button"><span data-icon="layout"></span> Dự án</button>
+      <button id="manage-channels" class="nav-button" type="button"><span data-icon="layers"></span> Kênh</button>
       <button id="posting-queue" class="nav-button" type="button"><span data-icon="upload"></span> Hàng chờ đăng</button>
       <button id="weekly-report" class="nav-button" type="button"><span data-icon="calendar"></span> Báo cáo tuần</button>
       <button id="manage-folder" class="nav-button" type="button"><span data-icon="folder"></span> Thư mục mặc định</button>
@@ -40,6 +41,7 @@
         <div class="toolbar">
           <div id="filters" class="filters" aria-label="Lọc trạng thái"></div>
           <div class="toolbar-controls">
+            <select id="channel-filter" aria-label="Lọc theo kênh"></select>
             <select id="type-filter" aria-label="Lọc theo loại nội dung"><option value="all">Mọi loại nội dung</option></select>
             <label class="search"><span data-icon="search"></span><input id="search" type="search" placeholder="Tìm dự án…" aria-label="Tìm dự án"></label>
           </div>
@@ -59,6 +61,25 @@
         <div class="panel-foot"><span id="footer-count"></span><span><span data-icon="info"></span> Bấm vào tên tệp để mở vị trí lưu</span></div>
       </section>
     </div>
+    <div class="content" id="channels-view" hidden>
+      <header class="page-heading">
+        <div><h1>Kênh đăng</h1><p>Quản lý các kênh và tài khoản TikTok dự kiến.</p></div>
+        <button id="new-channel" class="button primary" type="button"><span data-icon="plus"></span> Thêm kênh</button>
+      </header>
+      <section class="project-panel" aria-labelledby="channel-list-title">
+        <div class="panel-heading"><h2 id="channel-list-title">Danh sách kênh</h2><span id="channel-count" class="count"></span></div>
+        <div class="table-scroll">
+          <table class="channel-table">
+            <thead><tr><th scope="col">Kênh</th><th scope="col">Tài khoản TikTok</th><th scope="col">Dự án</th><th scope="col">Trạng thái</th><th scope="col">Thao tác</th></tr></thead>
+            <tbody id="channel-list"></tbody>
+          </table>
+        </div>
+        <div class="empty" id="channels-empty" hidden>
+          <span class="empty-icon" data-icon="layers"></span><h3>Chưa có kênh</h3>
+          <p>Bấm Thêm kênh để bắt đầu phân loại video.</p>
+        </div>
+      </section>
+    </div>
     <div class="content" id="queue-view" hidden>
       <header class="page-heading">
         <div><h1>Hàng chờ đăng</h1><p>Mở TikTok Studio, chọn video và dán caption. Sau khi đăng, lưu link bài để xác nhận.</p></div>
@@ -67,13 +88,15 @@
         <div class="panel-heading"><h2 id="queue-title">Video chờ đăng</h2><span id="queue-count" class="count"></span></div>
         <div class="toolbar">
           <div class="toolbar-controls">
+            <label for="queue-channel">Kênh</label>
+            <select id="queue-channel"></select>
             <label for="queue-account">Tài khoản TikTok</label>
             <select id="queue-account"></select>
           </div>
         </div>
         <div class="table-scroll">
           <table class="queue-table">
-            <thead><tr><th scope="col">Dự án</th><th scope="col">Tài khoản</th><th scope="col">Video hoàn thiện</th><th scope="col">Caption</th><th scope="col">Thao tác</th></tr></thead>
+            <thead><tr><th scope="col">Dự án / Kênh</th><th scope="col">Tài khoản</th><th scope="col">Video hoàn thiện</th><th scope="col">Caption</th><th scope="col">Thao tác</th></tr></thead>
             <tbody id="queue-projects"></tbody>
           </table>
         </div>
@@ -105,10 +128,17 @@
         </table>
         <p class="report-note" id="report-note" hidden></p>
       </section>
+      <section class="project-panel report-panel" aria-labelledby="report-channel-title">
+        <div class="panel-heading"><h2 id="report-channel-title">Sản lượng theo kênh</h2></div>
+        <table aria-labelledby="report-channel-title">
+          <thead><tr><th scope="col">Kênh</th><th scope="col">Video hoàn thành</th><th scope="col">Video đã đăng</th></tr></thead>
+          <tbody id="report-channels"></tbody>
+        </table>
+      </section>
       <section class="project-panel report-panel" aria-labelledby="report-detail-title">
         <div class="panel-heading"><h2 id="report-detail-title">Video có hoạt động trong tuần</h2></div>
         <table>
-          <thead><tr><th scope="col">Dự án</th><th scope="col">Loại nội dung</th><th scope="col">Ngày hoàn thành</th><th scope="col">Ngày đăng</th></tr></thead>
+          <thead><tr><th scope="col">Dự án</th><th scope="col">Kênh</th><th scope="col">Loại nội dung</th><th scope="col">Ngày hoàn thành</th><th scope="col">Ngày đăng</th></tr></thead>
           <tbody id="report-details"></tbody>
         </table>
         <p class="report-note" id="report-empty" hidden>Tuần này chưa có video hoàn thành hoặc đã đăng.</p>
@@ -123,7 +153,8 @@
           <label>Tên dự án<input id="project-title" required maxlength="120" placeholder="Nhập tên dự án" autofocus></label>
           <label>Loại nội dung<select id="project-type"></select></label>
           <label>Trạng thái<select id="project-status"></select></label>
-          <label>Tài khoản TikTok dự kiến<input id="project-account" maxlength="25" placeholder="Ví dụ: @cachvu"></label>
+          <label>Kênh đăng<select id="project-channel"></select></label>
+          <label><span id="project-account-label">Tài khoản TikTok dự kiến</span><input id="project-account" maxlength="25" placeholder="Ví dụ: @cachvu"></label>
           <label id="completed-field" hidden>Ngày hoàn thành<input id="completed-on" type="date"></label>
           <label id="published-field" hidden>Ngày đăng tải<input id="published-on" type="date"></label>
           <label id="post-link-field" class="full-field" hidden>Link bài TikTok<input id="project-post-url" type="url" placeholder="https://www.tiktok.com/@tai-khoan/video/…"></label>
@@ -142,6 +173,18 @@
       </div>
       <p id="form-error" class="form-error" role="alert" hidden></p>
       <div class="dialog-actions"><button id="cancel-editor" class="button secondary" type="button">Hủy</button><button id="save-project" class="button primary" type="submit">Lưu dự án</button></div>
+    </form>
+  </dialog>
+  <dialog id="channel-editor" aria-labelledby="channel-title">
+    <form id="channel-form">
+      <div class="dialog-heading"><h2 id="channel-title">Thêm kênh</h2><button id="channel-close" class="icon-button" type="button" aria-label="Đóng" data-icon="x"></button></div>
+      <div class="dialog-body">
+        <label>Tên kênh<input id="channel-name" required maxlength="60" placeholder="Ví dụ: KOC C" autofocus></label>
+        <label>Tài khoản TikTok<input id="channel-account" maxlength="25" placeholder="Ví dụ: @cachvu"></label>
+        <label class="checkbox-line" id="channel-match-label"><input type="checkbox" id="channel-match"> Gán các dự án chưa có kênh nếu tài khoản TikTok trùng khớp</label>
+      </div>
+      <p id="channel-error" class="form-error" role="alert" hidden></p>
+      <div class="dialog-actions"><button id="channel-cancel" class="button secondary" type="button">Hủy</button><button id="channel-save" class="button primary" type="submit">Lưu kênh</button></div>
     </form>
   </dialog>
   <div id="toast" class="toast" role="status" hidden></div>
