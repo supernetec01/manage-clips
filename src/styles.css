@@ -116,7 +116,9 @@ tbody tr:hover { background: #faf9ff; }
 .project-type.store { background: #e8f4f4; color: #1a625d; }
 .project-type.affiliate { background: #f9eaf2; color: #854066; }
 .project-channel { display: block; margin-top: 5px; color: var(--muted); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.project-planned { display: block; margin-top: 4px; color: #5240bb; font-size: 11px; font-variant-numeric: tabular-nums; }
+.project-planned { display: inline-block; margin-top: 5px; padding: 3px 6px; border-radius: 5px; font-size: 11px; font-variant-numeric: tabular-nums; }
+.project-planned.scheduled { color: #176347; background: #e4f6ee; }
+.project-planned.unscheduled { color: #9b283f; background: #fff0f2; }
 .project-product { display: block; margin-top: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
 .badge { display: inline-flex; gap: 5px; align-items: center; border-radius: 20px; padding: 5px 7px; font-size: 11px; font-weight: 650; white-space: nowrap; }
 .badge-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
@@ -169,10 +171,8 @@ tbody tr:hover { background: #faf9ff; }
 .calendar-slot span { overflow-wrap: anywhere; font-weight: 650; }
 .calendar-slot small { font-size: 11px; }
 .calendar-slot.free { border-style: dashed; color: #586887; background: #fbfcff; }
-.calendar-slot.queued { background: #eeecff; border-color: #ded8ff; color: #4732ac; }
-.calendar-slot.working { background: #fff5e3; border-color: #f2dfb5; color: #795400; }
-.calendar-slot.published { background: #e7f7f1; border-color: #ccebdc; color: #176347; }
-.calendar-slot.overdue { background: #fff1f2; border-color: #f1cdd3; color: #922e45; }
+.calendar-slot.booked { background: #e7f7f1; border-color: #ccebdc; color: #176347; }
+.calendar-slot .overdue-label { color: #922e45; font-weight: 700; }
 .calendar-slot.expired { min-height: 45px; color: #69758e; }
 button.calendar-slot:hover { border-color: #8472d9; }
 

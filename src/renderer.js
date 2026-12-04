@@ -205,9 +205,9 @@ function projectTitleCell(project) {
   const channel = element('span', 'project-channel', channelLabel(channelFor(project.channelId)));
   channel.title = channel.textContent;
   projectCell.append(channel);
-  if (project.scheduledFor) {
-    projectCell.append(element('span', 'project-planned', 'Lịch đăng: ' + scheduledLabel(project.scheduledFor)));
-  }
+  const scheduled = project.scheduledFor;
+  projectCell.append(element('span', 'project-planned ' + (scheduled ? 'scheduled' : 'unscheduled'),
+    scheduled ? 'Đã lên lịch · ' + scheduledLabel(scheduled) : 'Chưa lên lịch'));
   return projectCell;
 }
 

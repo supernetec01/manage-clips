@@ -146,10 +146,11 @@ function renderCalendar() {
         booked++;
         const overdue = past && project.status !== 'published';
         const status = overdue ? 'Quá giờ đăng' : statuses[project.status].label;
-        const item = button('', 'calendar-slot ' + (overdue ? 'overdue' : project.status),
+        const item = button('', 'calendar-slot booked',
           () => openEditor(project, '', { focusSchedule: true }));
         item.dataset.slot = slot;
-        item.append(element('strong', '', time), element('span', '', project.title), element('small', '', status));
+        item.append(element('strong', '', time), element('span', '', project.title),
+          element('small', overdue ? 'overdue-label' : '', status));
         item.title = project.title;
         column.append(item);
       } else if (slot > now && !channel?.archived && capacity) {
@@ -269,10 +270,13 @@ function openBooking(slot = '') {
   slot ||= findNextSlot(channel, calendarDay);
   byId('booking-channel').value = channel.name;
   const projectSelect = byId('booking-project');
-  const projects = state.projects.filter(project => project.channelId === channel.id && project.status !== 'published');
-  projectSelect.replaceChildren(new Option('Chọn dự án', ''), ...projects.map(project =>
-    new Option(project.title + (project.scheduledFor ? ' · ' + scheduledLabel(project.scheduledFor) : ''), project.id),
+  const projects = state.projects.filter(project =>
+    project.channelId === channel.id && project.status !== 'published' && !project.scheduledFor,
+  );
+  projectSelect.replaceChildren(new Option(projects.length ? 'Chọn dự án' : 'Không có dự án chưa lên lịch', ''), ...projects.map(project =>
+    new Option(project.title, project.id),
   ));
+  projectSelect.disabled = !projects.length;
   projectSelect.required = true;
   byId('booking-day').value = slot ? slot.slice(0, 10) : calendarDay;
   byId('booking-day').min = postingNow().slice(0, 10);
@@ -283,16 +287,17 @@ function openBooking(slot = '') {
 
 function updateBooking(selected = byId('booking-time').value) {
   const channel = channelFor(bookingChannelId);
-  const project = state.projects.find(item => item.id === byId('booking-project').value);
+  const project = byId('booking-project');
   const day = byId('booking-day').value;
   const time = byId('booking-time');
-  const existing = project?.scheduledFor?.slice(0, 10) === day ? project.scheduledFor.slice(11) : '';
-  fillPostingSlots(time, channel, day, project?.id, selected, existing);
+  fillPostingSlots(time, channel, day, project.value, selected);
   const available = [...time.options].some(option => option.value && !option.disabled);
-  byId('booking-save').disabled = !available;
-  byId('booking-hint').textContent = available
-    ? 'Giờ Việt Nam (UTC+7). Gán khung mới sẽ giải phóng khung trước của dự án.'
-    : 'Ngày này không còn khung trống. Hãy chọn ngày khác.';
+  byId('booking-save').disabled = !project.value || !time.value;
+  byId('booking-hint').textContent = project.disabled
+    ? 'Kênh này đã hết dự án chưa lên lịch. Bạn có thể tạo dự án mới.'
+    : available
+      ? 'Chọn một dự án chưa lên lịch của kênh này. Giờ Việt Nam (UTC+7).'
+      : 'Ngày này không còn khung trống. Hãy chọn ngày khác.';
 }
 
 function initializePostingCalendar() {
@@ -329,6 +334,7 @@ function initializePostingCalendar() {
   });
   byId('booking-project').addEventListener('change', () => updateBooking());
   byId('booking-day').addEventListener('change', () => updateBooking());
+  byId('booking-time').addEventListener('change', () => updateBooking());
   for (const [dialog, close, cancel] of [
     ['schedule-editor', 'schedule-close', 'schedule-cancel'],
     ['booking-editor', 'booking-close', 'booking-cancel'],

@@ -332,6 +332,7 @@ async function start() {
     const project = state.projects.find(item => item.id === id);
     if (!project || project.channelId !== channelId) throw new Error('Hãy chọn một dự án của kênh này.');
     if (!slot || project.status === 'published') throw new Error('Hãy chọn khung giờ cho một dự án chưa đăng.');
+    if (project.scheduledFor) throw new Error('Dự án đã lên lịch. Hãy mở dự án nếu muốn đổi khung giờ.');
     const scheduledFor = verifyScheduledFor(slot, findChannel(channelId), project.status, project);
     const projects = state.projects.map(item => item.id === id
       ? { ...item, scheduledFor, updatedAt: new Date().toISOString() }

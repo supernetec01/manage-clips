@@ -6,7 +6,7 @@
 
 ### Chạy trực tiếp trên Windows
 
-Giải nén gói ZIP tải về. Mở tệp `Cach-Vu-Manage-V5.1.7z.001` bằng 7-Zip, rồi giải nén vào một thư mục mới. Thoát phiên bản đang mở và chạy **Cách Vũ Manage.exe** trong thư mục mới. Dữ liệu đã lưu được đọc lại khi dùng cùng tài khoản Windows.
+Giải nén gói ZIP tải về. Mở tệp `Cach-Vu-Manage-V5.2.7z.001` bằng 7-Zip, rồi giải nén vào một thư mục mới. Thoát phiên bản đang mở và chạy **Cách Vũ Manage.exe** trong thư mục mới. Dữ liệu đã lưu được đọc lại khi dùng cùng tài khoản Windows.
 
 ### Chạy từ mã nguồn
 
@@ -50,7 +50,7 @@ Dự án cũ xuất hiện trong **Chưa gán kênh**. Bạn có thể chọn k�
 ## Lịch đăng
 
 1. Vào **Lịch đăng**, chọn kênh và bấm **Cài khung giờ**. Chọn số video mỗi ngày, khoảng giờ và các ngày đăng. Ví dụ, **3 video** trong khoảng **09:00–19:00** cho các khung **09:00**, **14:00**, **19:00**. Bạn có thể chỉnh riêng từng giờ.
-2. Bấm **Gán video** trên lịch để chọn dự án của kênh, hoặc mở dự án và dùng **Gợi ý khung trống**. Để dời giờ hoặc bỏ lịch, sửa ngày giờ trong dự án. Khi lưu, các màn hình dùng cùng dữ liệu và tự cập nhật.
+2. Bấm **Gán video** trên lịch để chọn dự án chưa lên lịch của kênh, hoặc mở dự án và dùng **Gợi ý khung trống**. Để dời giờ hoặc bỏ lịch, mở video đã gán trên lịch và sửa ngày giờ trong dự án. Bảng Dự án và Hàng chờ dùng nhãn xanh **Đã lên lịch** và nhãn đỏ **Chưa lên lịch**. Khi lưu, các màn hình dùng cùng dữ liệu và tự cập nhật.
 3. Mỗi khung của một kênh chứa một video. Khi đổi cài đặt, giờ đã gán được giữ và vẫn tính vào mục tiêu ngày. Nếu ngày đã đủ số video, chọn ngày khác. Kênh đang lưu trữ giữ lịch cũ để đối chiếu.
 4. Lịch hiển thị theo **giờ Việt Nam (UTC+7)**. Thông báo nhắc dùng cài đặt của từng kênh khi ứng dụng đang mở và hệ điều hành cho phép. Video chưa đăng qua giờ sẽ được đánh dấu **Quá giờ đăng**. Sau khi đăng trên TikTok, xác nhận và lưu link như trước. Báo cáo tuần dùng ngày đăng thực tế.
 
