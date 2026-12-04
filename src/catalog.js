@@ -16,6 +16,13 @@ function typeOf(project) {
   return Object.hasOwn(contentTypes, project.type) ? project.type : 'translation';
 }
 
+function finalVideoKey(filename) {
+  if (!filename) return '';
+  if (!/^(?:[a-z]:[\\/]|[\\/]{2})/i.test(filename)) return filename;
+  return filename.replaceAll('\\', '/').replace(/^\/\/\?\/UNC\//i, '//')
+    .replace(/^\/\/\?\//, '').toLowerCase();
+}
+
 function localDate(date = new Date()) {
   return [date.getFullYear(), date.getMonth() + 1, date.getDate()]
     .map((part, index) => String(part).padStart(index === 0 ? 4 : 2, '0')).join('-');
@@ -31,5 +38,5 @@ function calendarWeek(day) {
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { fileFields, contentTypes, typeOf, localDate, calendarWeek };
+  module.exports = { fileFields, contentTypes, typeOf, finalVideoKey, localDate, calendarWeek };
 }

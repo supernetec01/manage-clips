@@ -3,7 +3,7 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const { randomUUID } = require('node:crypto');
 
-const { fileFields: fields, contentTypes, typeOf, localDate } = require('./catalog.js');
+const { fileFields: fields, contentTypes, typeOf, finalVideoKey, localDate } = require('./catalog.js');
 const { postingNow, isPostingSlot, validatePostingSchedule, postingCapacity, keepsPostingDay, shouldRemind } = require('./posting-schedule.js');
 
 const statuses = ['working', 'queued', 'published'];
@@ -42,6 +42,20 @@ function validateExtension(filename, field) {
   }
 }
 
+function verifyUniqueFinal(filename, projectId) {
+  const key = finalVideoKey(path.normalize(filename));
+  const other = state.projects.find(project => project.id !== projectId && project.files.final
+    && finalVideoKey(path.normalize(project.files.final)) === key);
+  if (other) throw new Error('Video hoàn thiện này đang được dùng trong dự án “' + other.title + '”. Hãy chọn tệp khác.');
+}
+
+async function pickerFolder() {
+  for (const folder of [state.recentFolder, state.folder]) {
+    if (folder && (await fs.stat(folder).catch(() => null))?.isDirectory()) return folder;
+  }
+  return app.getPath('documents');
+}
+
 function projectDate(value, defaultToday) {
   if (!value) return defaultToday ? localDate() : '';
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)
@@ -62,6 +76,26 @@ function tiktokPostUrl(value) {
     }
   }
   throw new Error('Hãy dán link video TikTok hoặc link chia sẻ do TikTok cung cấp.');
+}
+
+function publicationFields(input, previous) {
+  const status = input.status;
+  if (!statuses.includes(status)) throw new Error('Trạng thái không hợp lệ.');
+  const link = String(input.postUrl ?? '').trim();
+  const postUrl = status === 'published' && link ? tiktokPostUrl(link) : '';
+  if (status === 'published' && !postUrl && (previous?.status !== 'published' || previous.postUrl)) {
+    throw new Error('Hãy nhập link bài TikTok để xác nhận đã đăng.');
+  }
+  const completedOn = status === 'working' ? '' : projectDate(
+    input.completedOn, !previous || previous.status === 'working',
+  );
+  const publishedOn = status !== 'published' ? '' : projectDate(
+    input.publishedOn, previous?.status !== 'published',
+  );
+  if (completedOn && publishedOn && publishedOn < completedOn) {
+    throw new Error('Ngày đăng tải phải bằng hoặc sau ngày hoàn thành.');
+  }
+  return { status, completedOn, publishedOn, postUrl };
 }
 
 function normalizeAccount(value) {
@@ -241,8 +275,8 @@ async function start() {
     });
     if (result.canceled) return state;
     const folder = await fs.realpath(result.filePaths[0]);
-    if (folder === state.folder) return state;
-    await persist({ ...state, folder });
+    if (folder === state.folder && !state.recentFolder) return state;
+    await persist({ ...state, folder, recentFolder: '' });
     return state;
   });
   handle('folder:open', async () => {
@@ -250,24 +284,27 @@ async function start() {
     const error = await shell.openPath(state.folder);
     if (error) throw new Error('Không mở được thư mục mặc định. Hãy kiểm tra đường dẫn hoặc chọn thư mục khác.');
   });
-  handle('file:choose', async (event, key) => {
+  handle('file:choose', async (event, key, projectId) => {
     if (!Object.hasOwn(fields, key)) throw new Error('Loại tệp không hợp lệ.');
     const field = fields[key];
     const result = await dialog.showOpenDialog(windowOf(event), {
       title: 'Chọn ' + field.label.toLowerCase(),
       buttonLabel: 'Gắn tệp',
-      defaultPath: state.folder || app.getPath('documents'),
+      defaultPath: await pickerFolder(),
       properties: field.multiple ? ['openFile', 'multiSelections'] : ['openFile'],
       filters: [
         { name: field.label, extensions: field.extensions },
         { name: 'Tất cả tệp', extensions: ['*'] },
       ],
     });
-    if (result.canceled) return null;
+    if (result.canceled || !result.filePaths.length) return null;
     for (const filename of result.filePaths) {
       validateExtension(filename, field);
       await verifyFile(filename);
+      if (key === 'final') verifyUniqueFinal(filename, projectId);
     }
+    const recentFolder = path.dirname(result.filePaths[0]);
+    if (recentFolder !== state.recentFolder) await persist({ ...state, recentFolder });
     return field.multiple ? result.filePaths : result.filePaths[0];
   });
   handle('file:reveal', async (_event, id, key, filename) => {
@@ -302,10 +339,32 @@ async function start() {
     await persist({ ...state, projects });
     return state;
   });
+  handle('project:status', async (event, id, input) => {
+    const previous = state.projects.find(project => project.id === id);
+    if (!previous) throw new Error('Không tìm thấy dự án.');
+    if (previous.status !== input.expectedStatus) throw new Error('Trạng thái đã thay đổi. Hãy chọn lại.');
+    if (previous.status === input.status) return state;
+    const publication = publicationFields({ completedOn: previous.completedOn, ...input }, previous);
+    if (previous.status === 'published' && (previous.postUrl || previous.publishedOn)) {
+      const answer = await dialog.showMessageBox(windowOf(event), {
+        type: 'warning',
+        message: 'Đổi trạng thái của video đã đăng?',
+        detail: 'Link và ngày đăng đã lưu sẽ được bỏ khỏi dự án.',
+        buttons: ['Hủy', 'Đổi trạng thái'],
+        defaultId: 0,
+        cancelId: 0,
+      });
+      if (answer.response !== 1) return state;
+    }
+    const projects = state.projects.map(project => project.id === id
+      ? { ...previous, ...publication, updatedAt: new Date().toISOString() }
+      : project);
+    await persist({ ...state, projects });
+    return state;
+  });
   handle('project:save', async (_event, input) => {
     const title = String(input.title ?? '').trim();
     if (!title || title.length > 120) throw new Error('Tên dự án cần từ 1 đến 120 ký tự.');
-    if (!statuses.includes(input.status)) throw new Error('Trạng thái không hợp lệ.');
     const previous = state.projects.find(project => project.id === input.id);
     if (input.id && !previous) throw new Error('Không tìm thấy dự án.');
     if (!Object.hasOwn(contentTypes, input.type)) throw new Error('Loại nội dung không hợp lệ.');
@@ -316,11 +375,7 @@ async function start() {
       throw new Error('Hãy chọn một kênh đang hoạt động.');
     }
     const scheduledFor = verifyScheduledFor(input.scheduledFor ?? previous?.scheduledFor, channel, input.status, previous);
-    const link = String(input.postUrl ?? '').trim();
-    const postUrl = input.status === 'published' && link ? tiktokPostUrl(link) : '';
-    if (input.status === 'published' && !postUrl && (previous?.status !== 'published' || previous.postUrl)) {
-      throw new Error('Hãy nhập link bài TikTok để xác nhận đã đăng.');
-    }
+    const publication = publicationFields(input, previous);
     const files = {};
     for (const [key, field] of Object.entries(fields)) {
       const value = input.files?.[key];
@@ -338,31 +393,20 @@ async function start() {
         if (filename && filename !== previous?.files[key]) {
           validateExtension(filename, field);
           await verifyFile(filename);
+          if (key === 'final') verifyUniqueFinal(filename, previous?.id);
         }
         files[key] = filename;
       }
-    }
-    const completedOn = input.status === 'working' ? '' : projectDate(
-      input.completedOn, !previous || previous.status === 'working',
-    );
-    const publishedOn = input.status !== 'published' ? '' : projectDate(
-      input.publishedOn, previous?.status !== 'published',
-    );
-    if (completedOn && publishedOn && publishedOn < completedOn) {
-      throw new Error('Ngày đăng tải phải bằng hoặc sau ngày hoàn thành.');
     }
     const timestamp = new Date().toISOString();
     const project = {
       id: previous?.id ?? randomUUID(),
       title,
-      status: input.status,
+      ...publication,
       type: input.type,
       account,
       channelId,
       scheduledFor,
-      completedOn,
-      publishedOn,
-      postUrl,
       content: String(input.content ?? ''),
       product: String(input.product ?? '').trim(),
       productName: String(input.productName ?? '').trim(),

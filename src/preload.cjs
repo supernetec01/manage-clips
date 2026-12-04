@@ -4,7 +4,7 @@ contextBridge.exposeInMainWorld('cachVuManage', {
   load: () => ipcRenderer.invoke('state:load'),
   chooseFolder: () => ipcRenderer.invoke('folder:choose'),
   openFolder: () => ipcRenderer.invoke('folder:open'),
-  chooseFile: key => ipcRenderer.invoke('file:choose', key),
+  chooseFile: (key, projectId) => ipcRenderer.invoke('file:choose', key, projectId),
   revealFile: (id, key, filename) => ipcRenderer.invoke('file:reveal', id, key, filename),
   openStudio: id => ipcRenderer.invoke('project:open-studio', id),
   openPost: id => ipcRenderer.invoke('project:open-post', id),
@@ -14,4 +14,5 @@ contextBridge.exposeInMainWorld('cachVuManage', {
   saveSchedule: (id, schedule) => ipcRenderer.invoke('channel:schedule', id, schedule),
   scheduleProject: (id, channelId, slot) => ipcRenderer.invoke('project:schedule', id, channelId, slot),
   saveProject: project => ipcRenderer.invoke('project:save', project),
+  changeStatus: (id, input) => ipcRenderer.invoke('project:status', id, input),
 });

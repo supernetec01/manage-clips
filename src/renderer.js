@@ -30,7 +30,9 @@ const statuses = {
 const dateFormat = new Intl.DateTimeFormat('vi-VN', { dateStyle: 'short' });
 const editor = byId('editor');
 const channelEditor = byId('channel-editor');
+const publishEditor = byId('publish-editor');
 let editingChannel;
+let publishingProject;
 let state = { folder: '', projects: [], channels: [] };
 let filter = 'all';
 let draft;
@@ -170,7 +172,14 @@ function render() {
       project.productReference, project.postUrl, channelFor(project.channelId)?.name, effectiveAccount(project), ...Object.values(project.files).flat()]
       .some(value => value?.toLocaleLowerCase('vi').includes(query)),
   );
-  byId('projects').replaceChildren(...matches.map(projectRow));
+  const finalVideos = new Map();
+  for (const project of state.projects) {
+    const key = finalVideoKey(project.files.final);
+    if (!key) continue;
+    if (!finalVideos.has(key)) finalVideos.set(key, []);
+    finalVideos.get(key).push(project);
+  }
+  byId('projects').replaceChildren(...matches.map(project => projectRow(project, finalVideos)));
   byId('result-count').textContent = String(matches.length);
   byId('footer-count').textContent = matches.length + ' / ' + state.projects.length + ' dự án';
   const empty = byId('empty');
@@ -213,13 +222,32 @@ function copyCaptionButton(project, compact = false) {
   return copy;
 }
 
-function projectRow(project) {
+function projectRow(project, finalVideos) {
   const row = element('tr');
   row.append(projectTitleCell(project));
   const statusCell = element('td');
-  const badge = element('span', 'badge ' + project.status, statuses[project.status].label);
-  badge.prepend(element('span', 'badge-dot'));
-  statusCell.append(badge);
+  const status = element('select', 'badge status-select ' + project.status);
+  status.dataset.projectId = project.id;
+  status.setAttribute('aria-label', 'Trạng thái của ' + project.title);
+  for (const key of ['working', 'queued', 'published']) status.append(new Option(statuses[key].label, key));
+  status.value = project.status;
+  status.addEventListener('change', () => {
+    const selected = status.value;
+    status.value = project.status;
+    if (selected === 'published') {
+      confirmPosting(project);
+    } else {
+      attempt(async () => {
+        const keepFocus = document.activeElement === status;
+        await changeProjectStatus(project, selected);
+        if (keepFocus) {
+          const next = [...document.querySelectorAll('.status-select')].find(item => item.dataset.projectId === project.id);
+          (next || byId('filters').querySelector('[aria-pressed="true"]'))?.focus();
+        }
+      }, status);
+    }
+  });
+  statusCell.append(status);
   if (project.status === 'published' && project.postUrl) {
     const post = button('Xem bài TikTok', 'file-link published-link', () => attempt(() => api.openPost(project.id)), 'external');
     post.setAttribute('aria-label', 'Xem bài TikTok của ' + project.title);
@@ -235,6 +263,15 @@ function projectRow(project) {
         cell.append(button(files.length + ' tệp', 'file-link', () => openEditor(project, key), 'layers'));
       } else {
         cell.append(fileLocationButton(project.id, key, field.multiple ? files[0] : files));
+        if (key === 'final') {
+          const conflicts = finalVideos.get(finalVideoKey(files)).filter(other => other.id !== project.id);
+          if (conflicts.length) {
+            const names = conflicts.map(other => other.title);
+            const warning = element('span', 'duplicate-final', 'Trùng với: ' + names.join(', '));
+            warning.title = warning.textContent;
+            cell.append(warning);
+          }
+        }
       }
     } else {
       cell.append(element('span', 'missing', '—'));
@@ -359,7 +396,7 @@ function renderFileFields() {
     const pick = button(chooseLabel, 'button secondary compact', () => attempt(async () => {
       byId('form-error').hidden = true;
       const currentDraft = draft;
-      const selected = await api.chooseFile(key);
+      const selected = await api.chooseFile(key, currentDraft.id);
       if (selected && editor.open && draft === currentDraft) {
         draft.files[key] = field.multiple ? [...new Set([...draft.files[key], ...selected])] : selected;
         renderFileFields();
@@ -491,11 +528,44 @@ async function saveChannel(event) {
 }
 
 function confirmPosting(project) {
-  openEditor(project);
-  byId('editor-title').textContent = 'Xác nhận đã đăng';
-  byId('project-status').value = 'published';
-  updatePostingDates();
-  byId('project-post-url').focus();
+  publishingProject = project;
+  byId('publish-project').textContent = project.title;
+  byId('publish-link').value = '';
+  byId('publish-date').value = localDate();
+  byId('publish-completed').value = project.completedOn || (project.status === 'working' ? localDate() : '');
+  byId('publish-date').max = localDate();
+  byId('publish-completed').max = localDate();
+  byId('publish-error').hidden = true;
+  publishEditor.showModal();
+}
+
+async function changeProjectStatus(project, status, details = {}) {
+  state = await api.changeStatus(project.id, { ...details, status, expectedStatus: project.status });
+  render();
+  if (state.projects.find(item => item.id === project.id)?.status === status) {
+    showMessage('Đã cập nhật trạng thái.');
+  }
+}
+
+async function savePublishedStatus(event) {
+  event.preventDefault();
+  const save = byId('publish-save');
+  const alert = byId('publish-error');
+  save.disabled = true;
+  alert.hidden = true;
+  try {
+    await changeProjectStatus(publishingProject, 'published', {
+      postUrl: byId('publish-link').value,
+      completedOn: byId('publish-completed').value,
+      publishedOn: byId('publish-date').value,
+    });
+    publishEditor.close();
+  } catch (error) {
+    alert.textContent = errorMessage(error);
+    alert.hidden = false;
+  } finally {
+    save.disabled = false;
+  }
 }
 
 function queueRow(project) {
@@ -685,6 +755,9 @@ byId('open-folder').addEventListener('click', event => attempt(() => api.openFol
 byId('close-editor').addEventListener('click', () => editor.close());
 byId('cancel-editor').addEventListener('click', () => editor.close());
 byId('project-form').addEventListener('submit', saveProject);
+byId('publish-close').addEventListener('click', () => publishEditor.close());
+byId('publish-cancel').addEventListener('click', () => publishEditor.close());
+byId('publish-form').addEventListener('submit', savePublishedStatus);
 initializePostingCalendar();
 
 attempt(async () => {

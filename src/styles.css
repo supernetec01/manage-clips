@@ -120,6 +120,11 @@ tbody tr:hover { background: #faf9ff; }
 .project-product { display: block; margin-top: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
 .badge { display: inline-flex; gap: 5px; align-items: center; border-radius: 20px; padding: 5px 7px; font-size: 11px; font-weight: 650; white-space: nowrap; }
 .badge-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.status-select { max-width: 100%; border: 1px solid transparent; padding: 4px 5px; cursor: pointer; }
+.status-select:hover { border-color: currentColor; }
+.status-select option { background: #fff; color: #182239; }
+.duplicate-final { display: block; margin-top: 4px; color: #a22236; font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.publish-project { font-weight: 700; color: #35405a; overflow-wrap: anywhere; }
 .file-link { color: #494393; vertical-align: middle; }
 .file-link svg { width: 14px; height: 14px; }
 .file-link span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

@@ -262,6 +262,21 @@
       <div class="dialog-actions"><button id="channel-cancel" class="button secondary" type="button">Hủy</button><button id="channel-save" class="button primary" type="submit">Lưu kênh</button></div>
     </form>
   </dialog>
+  <dialog id="publish-editor" aria-labelledby="publish-title">
+    <form id="publish-form">
+      <div class="dialog-heading"><h2 id="publish-title">Xác nhận đã đăng</h2><button id="publish-close" class="icon-button" type="button" aria-label="Đóng" data-icon="x"></button></div>
+      <div class="dialog-body">
+        <p class="publish-project" id="publish-project"></p>
+        <label>Link bài TikTok<input id="publish-link" type="url" placeholder="https://www.tiktok.com/@tai-khoan/video/…" required autofocus></label>
+        <div class="schedule-fields">
+          <label>Ngày hoàn thành<input id="publish-completed" type="date"></label>
+          <label>Ngày đăng tải<input id="publish-date" type="date" required></label>
+        </div>
+      </div>
+      <p id="publish-error" class="form-error" role="alert" hidden></p>
+      <div class="dialog-actions"><button id="publish-cancel" class="button secondary" type="button">Hủy</button><button id="publish-save" class="button primary" type="submit">Xác nhận đã đăng</button></div>
+    </form>
+  </dialog>
   <div id="toast" class="toast" role="status" hidden></div>
 </body>
 </html>

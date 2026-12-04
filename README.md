@@ -4,9 +4,9 @@
 
 ## Chạy trên máy tính
 
-### Cài trên Windows
+### Chạy trực tiếp trên Windows
 
-Mở `Cach-Vu-Manage-Setup-0.5.0-x64.exe` trên Windows 64-bit (x64) và làm theo hướng dẫn. Sau khi cài, mở **Cách Vũ Manage** từ menu Start. Bộ cài đã kèm môi trường chạy, nên máy không cần Node.js. Nếu đã dùng bản chạy từ mã nguồn trên cùng tài khoản Windows, ứng dụng đọc các dự án đã lưu ở vị trí cũ.
+Giải nén gói ZIP tải về. Mở tệp `Cach-Vu-Manage-V5.1.7z.001` bằng 7-Zip, rồi giải nén vào một thư mục mới. Thoát phiên bản đang mở và chạy **Cách Vũ Manage.exe** trong thư mục mới. Dữ liệu đã lưu được đọc lại khi dùng cùng tài khoản Windows.
 
 ### Chạy từ mã nguồn
 
@@ -32,6 +32,12 @@ Bản này chạy từ mã nguồn với Electron. Trên Linux cần có phiên 
 5. **Gắn lại tệp sau khi di chuyển.** Nếu đổi tên hoặc di chuyển tệp hay thư mục chứa tệp, mở dự án rồi bấm **Đổi tệp** để cập nhật đường dẫn.
 
 Ứng dụng lưu thông tin dự án và đường dẫn đầy đủ của từng tệp. Tệp gốc vẫn ở vị trí bạn chọn. Dữ liệu dự án nằm trong `projects.json` ở thư mục dữ liệu `Clipdesk`. Bản cập nhật đọc các liên kết tương đối trước đây theo thư mục cũ và lưu chúng thành đường dẫn đầy đủ trong lần ghi tiếp theo. Khi sao lưu, giữ cả `projects.json` và các tệp đã gắn.
+
+## Thao tác nhanh trong bảng dự án
+
+- Đổi trạng thái ngay trong cột **Trạng thái**. Khi chọn **Đã đăng tải**, nhập link TikTok và ngày đăng trong hộp xác nhận.
+- Mỗi đường dẫn **Video hoàn thiện** chỉ được gắn mới cho một dự án. Khi chọn trùng, ứng dụng báo tên dự án đang dùng tệp. Các liên kết trùng từ bản cũ được đánh dấu trong bảng để bạn tự đối chiếu.
+- Hộp chọn tệp mở ở thư mục của lần chọn tệp thành công gần nhất, kể cả sau khi khởi động lại. Nếu thư mục đó không còn, ứng dụng dùng thư mục mặc định còn truy cập được. Bấm **Đổi thư mục** để đặt lại nơi mở.
 
 ## Quản lý kênh
 
